@@ -164,6 +164,7 @@ function readText(p: string, max = 64 * 1024): string {
 function cleanDiagnostics(text: string, dir: string): string {
   return text
     .split(dir + "/").join("")
+    .split(dirs.include + "/").join("")
     .split("\n")
     .filter((l) => !/^In file included from main\.cpp:\d+[:,]$/.test(l))
     .filter((l) => !/^\s+from main\.cpp:\d+[:,]$/.test(l))

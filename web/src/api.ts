@@ -1,0 +1,45 @@
+import type { CustomCase, Exam, ExamSummary, ProblemSet, RunResponse, SetSummary, SubmitResponse } from "./types";
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: method === "GET" ? {} : { "content-type": "application/json", "x-code-rehearsal": "1" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "채점기에 연결할 수 없습니다. 채점기가 켜져 있는지 확인하세요.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? `오류 ${res.status}`);
+  return data as T;
+}
+
+export const api = {
+  sets: () => call<SetSummary[]>("GET", "/api/sets"),
+  set: (id: string) => call<ProblemSet>("GET", `/api/sets/${encodeURIComponent(id)}`),
+  exams: () => call<ExamSummary[]>("GET", "/api/exams"),
+  active: () => call<Exam | null>("GET", "/api/exams/active"),
+  exam: (id: string) => call<Exam>("GET", `/api/exams/${encodeURIComponent(id)}`),
+  start: (setId: string, mode: "real" | "practice", flags: string, durationMin?: number) =>
+    call<Exam>("POST", "/api/exams", { setId, mode, flags, durationMin }),
+  open: (id: string, problemId: string) => call("POST", `/api/exams/${id}/open`, { problemId }),
+  saveCode: (id: string, problemId: string, code: string, at: number) =>
+    call("POST", `/api/exams/${id}/code`, { problemId, code, at }),
+  run: (id: string, problemId: string, code: string, custom: CustomCase[]) =>
+    call<RunResponse>("POST", `/api/exams/${id}/run`, { problemId, code, custom }),
+  submit: (id: string, problemId: string, code: string) =>
+    call<SubmitResponse>("POST", `/api/exams/${id}/submit`, { problemId, code }),
+  finish: (id: string, codes: Record<string, string>, reason: "manual" | "timeout") =>
+    call<Exam>("POST", `/api/exams/${id}/finish`, { codes, reason }),
+  remove: (id: string) => call("DELETE", `/api/exams/${id}`),
+};
