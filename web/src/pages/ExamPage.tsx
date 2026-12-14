@@ -41,7 +41,13 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
         const cs: Record<string, CustomCase[]> = {};
         for (const p of e.problems) {
           const local = localCode(e.id, p.id);
-          c[p.id] = local && local.at > p.codeSavedAt ? local.code : p.code;
+          if (local && local.at > p.codeSavedAt && local.code !== p.code) {
+            // 브라우저 백업이 더 최신: 채점기에도 바로 반영
+            c[p.id] = local.code;
+            void api.saveCode(e.id, p.id, local.code, local.at).catch(() => undefined);
+          } else {
+            c[p.id] = p.code;
+          }
           cs[p.id] = loadCases(e.id, p.id);
         }
         setCodes(c);
@@ -75,6 +81,26 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
     },
     [exam],
   );
+  // 페이지를 떠나거나 숨겨질 때 저장 대기 중인 코드를 즉시 전송
+  useEffect(() => {
+    if (!exam) return;
+    const flushAll = () => {
+      for (const pid of Object.keys(saveTimers.current)) {
+        window.clearTimeout(saveTimers.current[pid]);
+        delete saveTimers.current[pid];
+        const code = codesRef.current[pid];
+        if (code !== undefined) api.saveCodeKeepalive(exam.id, pid, code, Date.now());
+      }
+    };
+    const onHide = () => document.visibilityState === "hidden" && flushAll();
+    window.addEventListener("pagehide", flushAll);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flushAll);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [exam]);
+
   const onCode = (pid: string, code: string) => {
     setCodes((c) => ({ ...c, [pid]: code }));
     if (!exam) return;

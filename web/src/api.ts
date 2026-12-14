@@ -35,6 +35,15 @@ export const api = {
   open: (id: string, problemId: string) => call("POST", `/api/exams/${id}/open`, { problemId }),
   saveCode: (id: string, problemId: string, code: string, at: number) =>
     call("POST", `/api/exams/${id}/code`, { problemId, code, at }),
+  /** 페이지를 떠날 때도 전송되도록 keepalive 사용 */
+  saveCodeKeepalive: (id: string, problemId: string, code: string, at: number) => {
+    void fetch(`/api/exams/${id}/code`, {
+      method: "POST",
+      keepalive: true,
+      headers: { "content-type": "application/json", "x-code-rehearsal": "1" },
+      body: JSON.stringify({ problemId, code, at }),
+    }).catch(() => undefined);
+  },
   run: (id: string, problemId: string, code: string, custom: CustomCase[]) =>
     call<RunResponse>("POST", `/api/exams/${id}/run`, { problemId, code, custom }),
   submit: (id: string, problemId: string, code: string) =>

@@ -27,7 +27,9 @@ export function fmtClock(ms: number): string {
 }
 
 export function fmtTime(t: number): string {
-  return new Date(t).toLocaleTimeString("ko-KR", { hour12: false });
+  const d = new Date(t);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
 export function fmtDateTime(t: number): string {
