@@ -40,11 +40,14 @@
 
 ### 1-2. 코드 리허설 설치 — PC당 한 번
 
-시작 메뉴에서 **Ubuntu**를 열고, 아래 명령을 붙여넣고 Enter (한 줄입니다):
+**PowerShell 창**(관리자 아니어도 됨)에 아래 한 줄을 그대로 붙여넣고 Enter:
 
-```bash
-git clone https://github.com/pabu-lim/code-rehearsal ~/code-rehearsal && ~/code-rehearsal/scripts/install.sh
+```powershell
+wsl -d Ubuntu -- bash -lc "git clone https://github.com/pabu-lim/code-rehearsal ~/code-rehearsal && ~/code-rehearsal/scripts/install.sh"
 ```
+
+> ⚠ `wsl -d Ubuntu -- bash -lc "…"` 부분을 빼고 `git clone …`만 PowerShell에 입력하면 안 됩니다. 윈도우 쪽에 `~`라는 이상한 폴더가 생기고 설치는 되지 않습니다.
+> 시작 메뉴의 **Ubuntu** 창에서 설치하려면 따옴표 안쪽(`git clone … && ~/code-rehearsal/scripts/install.sh`)만 입력하세요.
 
 설치 스크립트가 하는 일:
 
@@ -54,10 +57,10 @@ git clone https://github.com/pabu-lim/code-rehearsal ~/code-rehearsal && ~/code-
 4. 채점 엔진 자체 점검 (정답/오답/시간 초과/런타임 에러/컴파일 에러 등 14가지, 약 20초) — 모두 `✔ 예상대로`가 나와야 정상
 5. **바탕화면에 `코드 리허설` 아이콘** 생성
 
-윈도우에 로그인할 때 채점기를 자동으로 켜 두고 싶으면 설치 명령 끝에 `--autostart`를 붙입니다:
+윈도우에 로그인할 때 채점기를 자동으로 켜 두고 싶으면 (설치 후, PowerShell에서):
 
-```bash
-~/code-rehearsal/scripts/install.sh --autostart
+```powershell
+wsl -d Ubuntu -- bash -lc "~/code-rehearsal/scripts/install.sh --autostart"
 ```
 
 ### 1-3. 사용하기
