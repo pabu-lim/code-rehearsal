@@ -24,7 +24,7 @@ export function syncConfig(): SyncConfig | null {
 
 // ---------- 닉네임 (PC별 저장) ----------
 const profilePath = () => path.join(config.dataDir, "profile.json");
-export const NICK_RE = /^[\p{L}\p{N}_-]{2,30}$/u;
+export const NICK_RE = /^(?!__)[\p{L}\p{N}_-]{2,30}$/u; // "__"로 시작하는 ID는 Firestore 예약어
 
 export function getNickname(): string {
   try {
