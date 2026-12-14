@@ -1,0 +1,23 @@
+{
+  "title": "최소 배터리 용량",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "int",
+    "name": "solution",
+    "params": [
+      {
+        "name": "L",
+        "type": "int"
+      },
+      {
+        "name": "stations",
+        "type": "vector<int>"
+      },
+      {
+        "name": "k",
+        "type": "int"
+      }
+    ]
+  }
+}

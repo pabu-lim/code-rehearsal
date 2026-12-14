@@ -1,0 +1,19 @@
+{
+  "title": "콜 배차 최대 수익",
+  "score": 100,
+  "timeLimitSec": 3,
+  "signature": {
+    "returnType": "long long",
+    "name": "solution",
+    "params": [
+      {
+        "name": "calls",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "rest",
+        "type": "int"
+      }
+    ]
+  }
+}

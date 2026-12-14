@@ -1,0 +1,19 @@
+{
+  "title": "전기차 충전 경로",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "int",
+    "name": "solution",
+    "params": [
+      {
+        "name": "maps",
+        "type": "vector<string>"
+      },
+      {
+        "name": "battery",
+        "type": "int"
+      }
+    ]
+  }
+}

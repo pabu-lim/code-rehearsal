@@ -1,0 +1,23 @@
+{
+  "title": "고속 패스",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "int",
+    "name": "solution",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      },
+      {
+        "name": "roads",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "k",
+        "type": "int"
+      }
+    ]
+  }
+}

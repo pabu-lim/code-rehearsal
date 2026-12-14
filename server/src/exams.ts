@@ -54,6 +54,12 @@ export interface Exam {
 }
 
 const GRACE_MS = 60_000;
+
+/** 기록·리포트용으로 긴 값은 앞부분만 보관 (비교는 전체 값으로 이미 끝남) */
+const CLIP = 3000;
+function clip(s: string): string {
+  return s.length > CLIP ? `${s.slice(0, CLIP)} …(전체 ${s.length.toLocaleString()}자 중 일부)` : s;
+}
 const dir = () => path.join(config.dataDir, "exams");
 
 export function save(e: Exam) {
@@ -235,7 +241,9 @@ export async function runInExam(id: string, pid: string, code: string, custom: C
     compile: { ok: r.compile.ok, message: r.compile.message }, // 경고는 시험 중 숨김
     results: r.results.map((c, i) => ({
       ...c,
-      input: cases[i].input.k === "arr" ? cases[i].input.v.map(display) : [],
+      expected: clip(c.expected),
+      actual: c.actual === undefined ? undefined : clip(c.actual),
+      input: cases[i].input.k === "arr" ? cases[i].input.v.map((v) => clip(display(v))) : [],
       custom: i >= p.examples.length,
     })),
   };
@@ -265,7 +273,9 @@ async function grade(e: Exam, pid: string, code: string, auto: boolean): Promise
     score: total ? Math.round((passed / total) * p.score * 100) / 100 : 0,
     cases: r.results.map((c, i) => ({
       ...c,
-      input: p.hidden[i].input.k === "arr" ? p.hidden[i].input.v.map(display).join(", ") : "",
+      input: clip(p.hidden[i].input.k === "arr" ? p.hidden[i].input.v.map(display).join(", ") : ""),
+      expected: clip(c.expected),
+      actual: c.actual === undefined ? undefined : clip(c.actual),
     })),
   };
 }

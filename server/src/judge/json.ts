@@ -11,6 +11,8 @@ export type JVal =
 
 export class JsonError extends Error {}
 
+const NUM = /-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/y;
+
 export function parseJson(text: string): JVal {
   let i = 0;
   const ws = () => {
@@ -29,6 +31,8 @@ export function parseJson(text: string): JVal {
     }
     if (i >= text.length) err("문자열이 닫히지 않았습니다");
     i++;
+    const raw = text.slice(st + 1, i - 1);
+    if (!raw.includes("\\")) return raw;
     try {
       return JSON.parse(text.slice(st, i));
     } catch {
@@ -102,7 +106,8 @@ export function parseJson(text: string): JVal {
       i += 4;
       return { k: "null" };
     }
-    const m = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/.exec(text.slice(i, i + 400));
+    NUM.lastIndex = i;
+    const m = NUM.exec(text);
     if (!m) return err(`알 수 없는 값`);
     i += m[0].length;
     return { k: "num", v: m[0] };

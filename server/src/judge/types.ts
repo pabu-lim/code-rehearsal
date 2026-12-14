@@ -83,6 +83,7 @@ export function checkValue(v: JVal, t: string): string | null {
     case "int":
     case "long long": {
       if (v.k !== "num" || !INT_RE.test(v.v)) return `${t}에는 정수가 필요합니다: ${display(v)}`;
+      if (v.v.length <= 9) return null; // |값| < 10억: int, long long 모두 범위 안 (빠른 경로)
       const n = BigInt(v.v);
       const [lo, hi] = LIMITS[t];
       if (n < lo || n > hi) return `${t} 범위를 벗어났습니다: ${v.v}`;

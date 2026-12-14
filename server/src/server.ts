@@ -335,6 +335,16 @@ export function createServer() {
 if (import.meta.url === `file://${process.argv[1]}`) {
   initEngine();
   void ensurePch(parseFlags(undefined));
+  // 문제 세트를 미리 읽어 캐시해 둔다 (큰 tests.json도 첫 화면이 빠르게)
+  setTimeout(() => {
+    for (const id of listSetIds()) {
+      try {
+        loadSet(id);
+      } catch {
+        // 형식 오류는 첫 화면에서 표시
+      }
+    }
+  }, 0);
   createServer().listen(config.port, config.host, () => {
     console.log(`코드 리허설 채점기 실행 중: http://localhost:${config.port}`);
     console.log(`  문제 폴더: ${config.problemsDir}`);

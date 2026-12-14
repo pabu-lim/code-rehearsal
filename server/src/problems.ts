@@ -69,9 +69,37 @@ export function loadProblem(setDir: string, id: string): Problem {
   };
 }
 
+// 세트 캐시: 세트 폴더 안 파일들의 수정 시각이 그대로면 다시 읽지 않는다 (git pull 하면 자동 갱신)
+const cache = new Map<string, { stamp: string; set: ProblemSet }>();
+
+function stampOf(setDir: string): string {
+  const parts: string[] = [];
+  const walk = (d: string) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else {
+        const st = fs.statSync(p);
+        parts.push(`${p}:${st.mtimeMs}:${st.size}`);
+      }
+    }
+  };
+  walk(setDir);
+  return parts.sort().join("|");
+}
+
 export function loadSet(id: string, root = config.problemsDir): ProblemSet {
   if (!ID_RE.test(id)) throw new Error(`잘못된 세트 id: ${id}`);
   const setDir = path.join(root, id);
+  const stamp = stampOf(setDir);
+  const hit = cache.get(setDir);
+  if (hit && hit.stamp === stamp) return hit.set;
+  const set = readSet(id, setDir);
+  cache.set(setDir, { stamp, set });
+  return set;
+}
+
+function readSet(id: string, setDir: string): ProblemSet {
   const set = readJson(path.join(setDir, "set.json")) as { name?: string; timeLimitMin?: number; problems?: string[] };
   const ids = set.problems ?? [];
   for (const p of ids) if (!ID_RE.test(p)) throw new Error(`잘못된 문제 id: ${p}`);

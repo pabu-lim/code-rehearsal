@@ -1,0 +1,15 @@
+{
+  "title": "택시 요금 정산",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<string>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "records",
+        "type": "vector<string>"
+      }
+    ]
+  }
+}
