@@ -1,0 +1,13 @@
+{
+  "title": "상위 k명 평균",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "double",
+    "name": "solution",
+    "params": [
+      { "name": "scores", "type": "vector<int>" },
+      { "name": "k", "type": "int" }
+    ]
+  }
+}

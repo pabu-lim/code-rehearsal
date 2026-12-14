@@ -1,0 +1,5 @@
+{
+  "name": "샘플 모의고사",
+  "timeLimitMin": 90,
+  "problems": ["top-k-average", "delivery-robot"]
+}

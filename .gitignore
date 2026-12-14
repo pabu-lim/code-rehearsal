@@ -1,0 +1,5 @@
+node_modules/
+native/build/
+web/node_modules/
+*.log
+.env

@@ -1,0 +1,18 @@
+{
+  "name": "code-rehearsal",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node server/src/server.ts",
+    "check:engine": "node scripts/engine-check.ts",
+    "check:problems": "node scripts/check-problems.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}
