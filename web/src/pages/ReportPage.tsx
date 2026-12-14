@@ -174,15 +174,15 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
                     <tbody>
                       <tr>
                         <th>입력</th>
-                        <td className="mono">{String(c.input ?? "")}</td>
+                        <td className="mono"><div className="clip">{String(c.input ?? "")}</div></td>
                       </tr>
                       <tr>
                         <th>기댓값</th>
-                        <td className="mono">{c.expected}</td>
+                        <td className="mono"><div className="clip">{c.expected}</div></td>
                       </tr>
                       <tr>
                         <th>내 출력</th>
-                        <td className="mono">{c.actual ?? "-"}</td>
+                        <td className="mono"><div className="clip">{c.actual ?? "-"}</div></td>
                       </tr>
                       {c.detail && (
                         <tr>
@@ -193,7 +193,7 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
                       {c.stderr?.trim() && (
                         <tr>
                           <th>stderr</th>
-                          <td className="mono">{c.stderr}</td>
+                          <td className="mono"><div className="clip">{c.stderr}</div></td>
                         </tr>
                       )}
                     </tbody>

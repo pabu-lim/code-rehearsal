@@ -762,3 +762,7 @@ summary {
   cursor: pointer;
   color: var(--blue-2);
 }
+.failed-case .clip {
+  max-height: 120px;
+  overflow: auto;
+}

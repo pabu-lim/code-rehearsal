@@ -34,7 +34,7 @@ export function examTotals(e: Exam) {
   };
 }
 
-const clip = (s: string | undefined, n = 600) => {
+const clip = (s: string | undefined, n = 300) => {
   if (!s) return "";
   return s.length > n ? `${s.slice(0, n)} …(${s.length - n}자 생략)` : s;
 };
