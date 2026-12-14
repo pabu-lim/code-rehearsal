@@ -3,13 +3,19 @@ import { api } from "../api";
 import { SettingsDialog } from "../components/SettingsDialog";
 import { fmtDateTime, fmtDuration, fmtScore } from "../format";
 import { getSettings, useSettings } from "../settings";
-import type { Exam, ExamSummary, SetSummary } from "../types";
+import type { Exam, ExamSummary, Profile, SetSummary } from "../types";
 
 export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (id: string) => void }) {
   const settings = useSettings();
   const [sets, setSets] = useState<SetSummary[] | null>(null);
   const [active, setActive] = useState<Exam | null>(null);
   const [history, setHistory] = useState<ExamSummary[]>([]);
+  const [syncError, setSyncError] = useState("");
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [nickInput, setNickInput] = useState("");
+  const [editingNick, setEditingNick] = useState(false);
+  const [nickError, setNickError] = useState("");
+  const [loadingHistory, setLoadingHistory] = useState(true);
   const [setId, setSetId] = useState("");
   const [mode, setMode] = useState<"real" | "practice">("real");
   const [minutes, setMinutes] = useState<number | "">("");
@@ -19,19 +25,46 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
 
   const refresh = () => {
     setError("");
-    Promise.all([api.sets(), api.active(), api.exams()]).then(
-      ([s, a, h]) => {
+    Promise.all([api.sets(), api.active(), api.profile()]).then(
+      ([s, a, p]) => {
         setSets(s);
         setActive(a);
-        setHistory(h.filter((x) => x.endedAt !== null));
+        setProfile(p);
+        setNickInput(p.nickname);
         setSetId((cur) => cur || s.find((x) => !x.error)?.id || "");
       },
       (e) => setError((e as Error).message),
+    );
+    // 기록 목록은 클라우드 조회 때문에 느릴 수 있어 따로 불러온다
+    setLoadingHistory(true);
+    api.exams().then(
+      (h) => {
+        setHistory(h.items.filter((x) => x.endedAt !== null));
+        setSyncError(h.syncError);
+        setLoadingHistory(false);
+      },
+      (e) => {
+        setSyncError((e as Error).message);
+        setLoadingHistory(false);
+      },
     );
   };
   useEffect(refresh, []);
 
   const sel = sets?.find((s) => s.id === setId);
+  const needNick = profile !== null && !profile.nickname;
+
+  const saveNick = async () => {
+    setNickError("");
+    try {
+      const p = await api.setNickname(nickInput.trim());
+      setProfile(p);
+      setEditingNick(false);
+      refresh();
+    } catch (e) {
+      setNickError((e as Error).message);
+    }
+  };
 
   const start = async () => {
     if (!sel) return;
@@ -63,6 +96,57 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
           <button className="btn" onClick={refresh}>
             다시 시도
           </button>
+        </div>
+      )}
+
+      {profile && (
+        <div className={`card nick-card ${needNick ? "attention" : ""}`}>
+          {needNick || editingNick ? (
+            <>
+              <div>
+                <b>닉네임</b>
+                <div className="muted small">
+                  시험 기록을 닉네임별로 저장합니다. 다른 PC에서도 같은 닉네임을 쓰면 같은 기록이 보입니다.
+                </div>
+              </div>
+              <input
+                value={nickInput}
+                placeholder="예: pabu"
+                maxLength={30}
+                onChange={(e) => setNickInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && void saveNick()}
+              />
+              <button className="btn primary" onClick={saveNick} disabled={nickInput.trim().length < 2}>
+                저장
+              </button>
+              {editingNick && (
+                <button className="btn ghost" onClick={() => setEditingNick(false)}>
+                  취소
+                </button>
+              )}
+              {nickError && <div className="error-text small full">{nickError}</div>}
+            </>
+          ) : (
+            <>
+              <div>
+                닉네임 <b>{profile.nickname}</b>
+                <span className="muted small sync-state">
+                  {!profile.sync.configured
+                    ? " · 클라우드 저장 꺼짐 (이 PC에만 저장)"
+                    : syncError
+                      ? ""
+                      : " · 클라우드 저장 켜짐"}
+                </span>
+              </div>
+              <span className="grow" />
+              {!active && (
+                <button className="btn ghost" onClick={() => setEditingNick(true)}>
+                  변경
+                </button>
+              )}
+              {syncError && <div className="error-text small full">클라우드 동기화 실패: {syncError} — 이 PC의 기록만 표시합니다.</div>}
+            </>
+          )}
         </div>
       )}
 
@@ -134,7 +218,7 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
             </label>
             <span className="muted small">컴파일 옵션: {settings.flags} (설정에서 변경)</span>
             <span className="grow" />
-            <button className="btn primary big" disabled={!sel || starting} onClick={start}>
+            <button className="btn primary big" disabled={!sel || starting || needNick} onClick={start}>
               {starting ? "시작하는 중…" : "시작"}
             </button>
           </div>
@@ -143,7 +227,11 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
 
       <section className="card">
         <h2>지난 시험 기록</h2>
-        {history.length === 0 ? (
+        {loadingHistory && history.length === 0 ? (
+          <p className="muted">
+            <span className="spinner" /> 기록을 불러오는 중…
+          </p>
+        ) : history.length === 0 ? (
           <p className="muted">아직 기록이 없습니다.</p>
         ) : (
           <table className="history">
@@ -160,7 +248,11 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
               {history.map((h) => (
                 <tr key={h.id}>
                   <td>{fmtDateTime(h.startedAt)}</td>
-                  <td>{h.setName}</td>
+                  <td>
+                    {h.setName}
+                    {h.where === "local" && profile?.sync.configured && !syncError && <span className="tag">업로드 대기</span>}
+                    {h.where === "cloud" && <span className="tag">다른 PC</span>}
+                  </td>
                   <td>{h.mode === "real" ? "실전" : "연습"}</td>
                   <td>
                     {fmtScore(h.score ?? 0)} / {fmtScore(h.maxScore)}

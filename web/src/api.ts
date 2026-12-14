@@ -1,4 +1,4 @@
-import type { CustomCase, Exam, ExamSummary, ProblemSet, RunResponse, SetSummary, SubmitResponse } from "./types";
+import type { CustomCase, Exam, History, Profile, ProblemSet, RunResponse, SetSummary, SubmitResponse } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -27,7 +27,9 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 export const api = {
   sets: () => call<SetSummary[]>("GET", "/api/sets"),
   set: (id: string) => call<ProblemSet>("GET", `/api/sets/${encodeURIComponent(id)}`),
-  exams: () => call<ExamSummary[]>("GET", "/api/exams"),
+  exams: () => call<History>("GET", "/api/exams"),
+  profile: () => call<Profile>("GET", "/api/profile"),
+  setNickname: (nickname: string) => call<Profile>("POST", "/api/profile", { nickname }),
   active: () => call<Exam | null>("GET", "/api/exams/active"),
   exam: (id: string) => call<Exam>("GET", `/api/exams/${encodeURIComponent(id)}`),
   start: (setId: string, mode: "real" | "practice", flags: string, durationMin?: number) =>

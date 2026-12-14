@@ -1,0 +1,19 @@
+rules_version = '2';
+// 코드 리허설 시험 기록 규칙 (Firebase 콘솔 → Firestore Database → 규칙 탭에 붙여넣기)
+// - 로그인 없이 닉네임으로만 구분: users/{닉네임}/exams/{시험id} 만 읽기·쓰기 허용
+// - 닉네임 목록 조회나 다른 경로는 모두 금지
+// - 정해진 필드만, 문서 하나 1MB 미만
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{nick}/exams/{examId} {
+      allow get, list, delete: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(
+            ['schema', 'setId', 'setName', 'mode', 'startedAt', 'endedAt', 'durationMs',
+             'score', 'maxScore', 'updatedAt', 'data'])
+        && request.resource.data.data is bytes
+        && request.resource.data.data.size() < 1000000
+        && request.resource.data.setName is string
+        && request.resource.data.setName.size() < 200;
+    }
+  }
+}

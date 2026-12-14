@@ -115,6 +115,17 @@ export interface ExamSummary {
   durationMs: number;
   score: number | null;
   maxScore: number;
+  where?: "local" | "cloud" | "both";
+}
+
+export interface History {
+  items: ExamSummary[];
+  syncError: string;
+}
+
+export interface Profile {
+  nickname: string;
+  sync: { configured: boolean; lastOkAt: number; lastError: string };
 }
 
 export interface RunResponse {

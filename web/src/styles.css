@@ -766,3 +766,18 @@ summary {
   max-height: 120px;
   overflow: auto;
 }
+.nick-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.nick-card.attention {
+  border-color: var(--yellow);
+}
+.nick-card input {
+  width: 200px;
+}
+.nick-card .full {
+  flex-basis: 100%;
+}

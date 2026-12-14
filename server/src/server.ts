@@ -16,6 +16,7 @@ import {
   markOpened,
   publicExam,
   runInExam,
+  save,
   saveCode,
   submit,
   type Mode,
@@ -24,6 +25,88 @@ import { starterCode } from "./judge/codegen.ts";
 import { BusyError, ensurePch, FlagError, initEngine, parseFlags } from "./judge/engine.ts";
 import { display, stringify } from "./judge/json.ts";
 import { listSetIds, loadSet } from "./problems.ts";
+import {
+  deleteRemote,
+  getNickname,
+  getRemote,
+  listRemote,
+  NICK_RE,
+  pushExam,
+  setNickname,
+  status as syncStatus,
+  syncConfig,
+  syncErrorMessage,
+} from "./sync.ts";
+import type { Exam } from "./exams.ts";
+
+// ---------- 기록 동기화 ----------
+const syncOn = () => syncConfig() !== null && getNickname() !== "";
+
+/** 끝난 시험 중 아직 이 닉네임으로 올리지 않은 것을 올린다 */
+async function pushPending(nick: string, exams: Exam[]) {
+  for (const e of exams) {
+    if (e.endedAt === null || e.syncedTo === nick) continue;
+    await pushExam(nick, e);
+    e.owner = e.owner ?? nick;
+    e.syncedTo = nick;
+    save(e);
+  }
+}
+
+async function history() {
+  await expireIfNeeded(activeExam());
+  const nick = getNickname();
+  const local = listExams().filter((e) => !e.owner || !nick || e.owner === nick);
+  const items = new Map<string, ReturnType<typeof examSummary> & { where: "local" | "cloud" | "both" }>();
+  for (const e of local) items.set(e.id, { ...examSummary(e), where: "local" });
+  let syncError = "";
+  if (syncOn()) {
+    try {
+      await pushPending(nick, local);
+      const remote = await listRemote(nick);
+      const remoteIds = new Set(remote.map((r) => r.id));
+      // 클라우드에 올린 적이 있는데 사라진 기록 = 다른 PC에서 삭제함 → 이 PC 사본도 삭제
+      for (const e of local) {
+        if (e.endedAt !== null && e.syncedTo === nick && !remoteIds.has(e.id)) {
+          deleteExam(e.id);
+          items.delete(e.id);
+        }
+      }
+      for (const r of remote) {
+        const l = items.get(r.id);
+        items.set(r.id, l ? { ...l, where: "both" } : { ...r, owner: nick, where: "cloud" });
+      }
+    } catch (err) {
+      syncError = syncErrorMessage(err);
+    }
+  }
+  return { items: [...items.values()].sort((a, b) => b.startedAt - a.startedAt), syncError };
+}
+
+async function loadExamAnywhere(id: string): Promise<Exam> {
+  try {
+    return loadExam(id);
+  } catch (err) {
+    if (!(err instanceof HttpError) || err.status !== 404 || !syncOn()) throw err;
+    let remote: Exam | null;
+    try {
+      remote = await getRemote(getNickname(), id);
+    } catch (e) {
+      throw new HttpError(502, syncErrorMessage(e));
+    }
+    if (!remote) throw err;
+    remote.syncedTo = getNickname();
+    save(remote); // 이 PC에도 보관
+    return remote;
+  }
+}
+
+function pushInBackground(e: Exam) {
+  if (!syncOn()) return;
+  const nick = getNickname();
+  if (e.owner && e.owner !== nick) return;
+  void pushPending(nick, [e]).catch(syncErrorMessage);
+}
 
 const ALLOWED_HOSTS = new Set([`localhost:${config.port}`, `127.0.0.1:${config.port}`]);
 
@@ -119,10 +202,21 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
   if (m === "GET" && parts[0] === "sets" && parts.length === 2) {
     return send(res, 200, publicSet(parts[1]));
   }
+  if (parts[0] === "profile") {
+    if (m === "POST") {
+      const nick = str(body.nickname, "nickname").trim();
+      if (!NICK_RE.test(nick)) throw new HttpError(400, "닉네임은 2~30자의 한글·영문·숫자·-·_ 만 쓸 수 있습니다");
+      if (activeExam()) throw new HttpError(409, "진행 중인 시험이 끝난 뒤 바꿀 수 있습니다");
+      setNickname(nick);
+    }
+    return send(res, 200, {
+      nickname: getNickname(),
+      sync: { configured: syncConfig() !== null, lastOkAt: syncStatus.lastOkAt, lastError: syncStatus.lastError },
+    });
+  }
   if (parts[0] === "exams") {
     if (m === "GET" && parts.length === 1) {
-      await expireIfNeeded(activeExam());
-      return send(res, 200, listExams().map(examSummary));
+      return send(res, 200, await history());
     }
     if (m === "GET" && parts[1] === "active") {
       const e = await expireIfNeeded(activeExam());
@@ -134,18 +228,33 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       parseFlags(flags);
       void ensurePch(parseFlags(flags));
       const dur = typeof body.durationMin === "number" && body.durationMin > 0 ? body.durationMin : undefined;
-      return send(res, 200, publicExam(createExam(str(body.setId, "setId"), mode, flags, dur)));
+      const nick = getNickname();
+      if (!nick) throw new HttpError(400, "먼저 닉네임을 정하세요");
+      return send(res, 200, publicExam(createExam(str(body.setId, "setId"), mode, flags, dur, nick)));
     }
     const id = parts[1];
     if (!id) throw new HttpError(404, "없는 경로");
     if (m === "GET" && parts.length === 2) {
-      const e = await expireIfNeeded(loadExam(id));
+      const e = await expireIfNeeded(await loadExamAnywhere(id));
+      if (e!.endedAt !== null) pushInBackground(e!);
       return send(res, 200, publicExam(e!));
     }
     if (m === "DELETE" && parts.length === 2) {
-      const e = loadExam(id);
-      if (e.endedAt === null) throw new HttpError(409, "진행 중인 시험은 삭제할 수 없습니다");
-      deleteExam(id);
+      let local: Exam | null = null;
+      try {
+        local = loadExam(id);
+      } catch {
+        local = null;
+      }
+      if (local && local.endedAt === null) throw new HttpError(409, "진행 중인 시험은 삭제할 수 없습니다");
+      if (syncOn() && (!local || !local.owner || local.owner === getNickname())) {
+        try {
+          await deleteRemote(getNickname(), id);
+        } catch (e) {
+          throw new HttpError(502, `클라우드 기록 삭제 실패: ${syncErrorMessage(e)}`);
+        }
+      }
+      if (local) deleteExam(id);
       return send(res, 200, { ok: true });
     }
     if (m === "POST" && parts[2] === "open") {
@@ -167,6 +276,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
     if (m === "POST" && parts[2] === "finish") {
       const codes = (body.codes && typeof body.codes === "object" ? body.codes : {}) as Record<string, string>;
       const e = await finishExam(id, codes, body.reason === "timeout" ? "timeout" : "manual");
+      pushInBackground(e);
       return send(res, 200, publicExam(e));
     }
   }

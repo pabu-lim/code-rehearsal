@@ -113,8 +113,37 @@ git clone https://github.com/pabu-lim/code-rehearsal ~/code-rehearsal && ~/code-
 - **[코치용 복사]**: 리포트 + 문제 지문 + 최종 코드를 마크다운 한 덩어리로 클립보드에 복사 → Claude에게 그대로 붙여넣기
 - **[마크다운 다운로드]**: 같은 내용을 `.md` 파일로 저장
 
-기록은 PC마다 `~/.code-rehearsal/exams/`(WSL 안)에 저장됩니다. 다른 PC로 옮기려면 이 폴더의 `.json` 파일을 복사하면 됩니다.
-(윈도우 탐색기 주소창에 `\\wsl$\Ubuntu\home\<Ubuntu사용자이름>\.code-rehearsal\exams` 를 입력하면 열립니다.)
+### 기록 저장 위치 — 닉네임 + 클라우드
+
+- 처음 사이트를 열면 **닉네임**을 정합니다. 시험 기록은 닉네임별로 구분됩니다 (로그인 없음).
+- 클라우드 저장(아래 4-1)이 설정돼 있으면 시험이 끝날 때 기록이 **Firebase Firestore**에 올라가고,
+  **다른 PC에서 같은 닉네임을 쓰면 같은 기록 목록**이 보입니다. 다른 PC에서 본 시험은 목록에 `다른 PC` 표시가 붙고, 리포트를 열면 그 PC에도 사본이 저장됩니다.
+- 한 PC에서 기록을 삭제하면 클라우드와 다른 PC에서도 지워집니다.
+- 인터넷이 안 되면 첫 화면에 "클라우드 동기화 실패"가 뜨고 이 PC 기록만 보입니다. 시험은 그대로 볼 수 있고, 연결되면 밀린 기록이 자동으로 올라갑니다.
+- 진행 중인 시험은 시작한 PC에서만 이어서 풀 수 있습니다 (끝난 기록만 공유).
+- 이 PC의 사본은 `~/.code-rehearsal/exams/`(WSL 안)에 있습니다. 윈도우 탐색기 주소창에 `\\wsl$\Ubuntu\home\<Ubuntu사용자이름>\.code-rehearsal` 를 입력하면 열립니다.
+
+> 닉네임만 알면 누구나 그 닉네임의 기록을 읽고 지울 수 있습니다 (보안 자료가 없다는 전제). 신경 쓰이면 남이 짐작하기 어려운 닉네임을 쓰세요.
+
+## 4-1. 클라우드 기록 저장 설정 (Firebase, 처음 한 번)
+
+Firebase 무료 요금제(Spark)의 Cloud Firestore를 씁니다. 카드 등록 없이 저장 1GiB, 하루 쓰기 2만 건·읽기 5만 건까지 무료이고, 넘으면 요금이 나가는 대신 그날은 멈춥니다. 시험 기록 하나는 압축해서 보통 10~50KB입니다.
+
+1. <https://console.firebase.google.com> 에 Google 계정으로 로그인 → **프로젝트 만들기**
+   - 이름: 예) `code-rehearsal` → Gemini·Google 애널리틱스는 꺼도 됩니다 → 만들기
+2. 왼쪽 메뉴 **빌드(Build) → Firestore Database → 데이터베이스 만들기**
+   - 버전(edition)을 물으면 **Standard**, 위치는 **asia-northeast3 (서울)**, **프로덕션 모드**로 시작 → 만들기
+3. Firestore 화면의 **규칙(Rules)** 탭 → 내용을 모두 지우고 저장소의 [`firestore.rules`](firestore.rules) 내용을 붙여넣기 → **게시**
+4. 왼쪽 위 톱니바퀴 → **프로젝트 설정** → **프로젝트 ID** 복사
+5. 저장소 루트에 `sync.config.json` 파일을 만들고 push (GitHub 웹에서 Add file → Create new file로 만들어도 됩니다):
+
+   ```json
+   { "projectId": "여기에-프로젝트-ID" }
+   ```
+
+6. 각 PC에서 채점기를 다시 켜면(`git pull`로 설정을 받아옴) 첫 화면에 "클라우드 저장 켜짐"이 표시됩니다.
+
+`sync.config.json`이 없으면 클라우드 저장은 꺼지고 기록은 각 PC에만 저장됩니다.
 
 ---
 
@@ -216,6 +245,7 @@ git add problems && git commit -m "문제 추가" && git push  # 다른 PC에도
 | Ubuntu에서는 켜졌는데 윈도우 브라우저에서 `localhost:7878`이 안 열림 | `%UserProfile%\.wslconfig` 에 `[wsl2]` 아래 `localhostForwarding=true` 추가 후 PowerShell에서 `wsl --shutdown`, 다시 실행 |
 | 포트 7878을 다른 프로그램이 사용 중 | `CR_PORT=7979 ~/code-rehearsal/scripts/start.sh` 후 `http://localhost:7979` |
 | `git pull 실패` 안내 | 인터넷 연결 확인. PC에서 문제 파일을 고쳤다면 `git status`로 확인 후 commit/push 하거나 `git stash` |
+| "클라우드 동기화 실패: … PERMISSION_DENIED" | 4-1의 3번(규칙 게시)을 확인. 프로젝트 ID 오타 확인 |
 | 설치 중 자체 점검 실패 | `/tmp/code-rehearsal-check.log` 내용을 Claude에게 보여 주세요 |
 
 ## 9. 개발 (화면이나 채점기를 고칠 때)

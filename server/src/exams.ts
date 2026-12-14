@@ -49,12 +49,14 @@ export interface Exam {
   endedAt: number | null;
   endReason: "manual" | "timeout" | null;
   problems: ProblemRecord[];
+  owner?: string; // 시험을 본 닉네임
+  syncedTo?: string; // 클라우드에 올린 닉네임 (올렸으면)
 }
 
 const GRACE_MS = 60_000;
 const dir = () => path.join(config.dataDir, "exams");
 
-function save(e: Exam) {
+export function save(e: Exam) {
   fs.mkdirSync(dir(), { recursive: true });
   const p = path.join(dir(), `${e.id}.json`);
   const tmp = `${p}.tmp`;
@@ -107,7 +109,7 @@ export function activeExam(): Exam | null {
   return e;
 }
 
-export function createExam(setId: string, mode: Mode, flags: string, durationMin?: number): Exam {
+export function createExam(setId: string, mode: Mode, flags: string, durationMin: number | undefined, owner: string): Exam {
   const cur = activeExam();
   if (cur) throw new HttpError(409, "진행 중인 시험이 있습니다. 먼저 종료하세요.");
   const set = loadSet(setId);
@@ -122,6 +124,7 @@ export function createExam(setId: string, mode: Mode, flags: string, durationMin
     durationMs: Math.round((durationMin ?? set.timeLimitMin) * 60_000),
     endedAt: null,
     endReason: null,
+    owner: owner || undefined,
     problems: set.problems.map((p) => {
       const starter = starterCode(p.signature);
       return {
@@ -376,5 +379,7 @@ export function examSummary(e: Exam) {
     durationMs: e.durationMs,
     score: e.endedAt !== null ? scores.reduce((a, b) => a + b, 0) : null,
     maxScore: e.problems.reduce((a, p) => a + p.maxScore, 0),
+    owner: e.owner,
   };
 }
+export type ExamSummary = ReturnType<typeof examSummary>;
