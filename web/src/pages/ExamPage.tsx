@@ -1,4 +1,4 @@
-import Editor from "@monaco-editor/react";
+import Editor, { type OnMount } from "@monaco-editor/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { CaseDialog } from "../components/CaseDialog";
@@ -26,6 +26,7 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
   const [now, setNow] = useState(Date.now());
   const skew = useRef(0);
   const saveTimers = useRef<Record<string, number>>({});
+  const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const codesRef = useRef(codes);
   codesRef.current = codes;
 
@@ -239,7 +240,10 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
                       path={`${exam.id}/${pid}.cpp`}
                       language="cpp"
                       theme="rehearsal"
-                      value={codes[pid]}
+                      // value로 매번 덮어쓰면 빠르게 타이핑할 때 커서가 문서 끝으로 튄다.
+                      // 처음 열 때만 defaultValue로 넣고, 이후 내용은 에디터가 관리한다(문제별 모델 유지).
+                      defaultValue={codes[pid]}
+                      onMount={(ed) => (editorRef.current = ed)}
                       onChange={(v) => onCode(pid, v ?? "")}
                       options={{
                         fontSize: settings.fontSize,
@@ -312,7 +316,18 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
           message="작성한 코드를 지우고 초기 코드로 되돌릴까요?"
           ok="초기화"
           onOk={() => {
-            onCode(pid, cur.starter);
+            // 에디터에 직접 반영 (Ctrl+Z로 되돌릴 수 있음). onChange가 저장까지 처리한다.
+            const ed = editorRef.current;
+            const model = ed?.getModel();
+            if (ed && model) {
+              ed.pushUndoStop();
+              ed.executeEdits("reset", [{ range: model.getFullModelRange(), text: cur.starter }]);
+              ed.pushUndoStop();
+              ed.setPosition({ lineNumber: 1, column: 1 });
+              ed.focus();
+            } else {
+              onCode(pid, cur.starter);
+            }
             setDialog("");
           }}
           onCancel={() => setDialog("")}
