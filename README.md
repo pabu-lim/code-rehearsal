@@ -46,6 +46,9 @@
 wsl -d Ubuntu -- bash -lc "git clone https://github.com/pabu-lim/code-rehearsal ~/code-rehearsal && ~/code-rehearsal/scripts/install.sh"
 ```
 
+> ⚠ `제공된 이름의 배포가 없습니다 (WSL_E_DISTRO_NOT_FOUND)`가 나오면: PowerShell에서 `wsl -l -v`로 목록을 확인하세요.
+> 목록이 비어 있으면 1-1(WSL Ubuntu 설치)을 먼저 하고, `Ubuntu-24.04`처럼 다른 이름이 보이면 명령의 `-d Ubuntu`를 그 이름으로 바꿔 실행하세요.
+
 > ⚠ `wsl -d Ubuntu -- bash -lc "…"` 부분을 빼고 `git clone …`만 PowerShell에 입력하면 안 됩니다. 윈도우 쪽에 `~`라는 이상한 폴더가 생기고 설치는 되지 않습니다.
 > 시작 메뉴의 **Ubuntu** 창에서 설치하려면 따옴표 안쪽(`git clone … && ~/code-rehearsal/scripts/install.sh`)만 입력하세요.
 
@@ -260,6 +263,7 @@ git add problems && git commit -m "문제 추가" && git push  # 다른 PC에도
 
 | 증상 | 해결 |
 |---|---|
+| `WSL_E_DISTRO_NOT_FOUND` (제공된 이름의 배포가 없습니다) | `wsl -l -v`로 확인. 목록이 없으면 1-1부터, 이름이 다르면(`Ubuntu-24.04` 등) 명령의 `-d Ubuntu`를 그 이름으로 |
 | 아이콘을 눌러도 사이트가 안 열림 | Ubuntu 창에서 `~/code-rehearsal/scripts/start.sh` 를 직접 실행해 메시지 확인. 로그: `~/.code-rehearsal/server.log` |
 | "채점기에 연결할 수 없습니다" | 채점기가 꺼져 있음 → 아이콘 다시 실행 |
 | Ubuntu에서는 켜졌는데 윈도우 브라우저에서 `localhost:7878`이 안 열림 | `%UserProfile%\.wslconfig` 에 `[wsl2]` 아래 `localhostForwarding=true` 추가 후 PowerShell에서 `wsl --shutdown`, 다시 실행 |
