@@ -188,7 +188,6 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
     <div className="exam">
       <header className="topbar">
         <div className="exam-name">
-          {exam.setName}
           <span className={`badge ${exam.mode}`}>{exam.mode === "real" ? "실전 모드" : "연습 모드"}</span>
         </div>
         <nav className="tabs">
