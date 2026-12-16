@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { JudgeFooter } from "../components/JudgeFooter";
 import { SettingsDialog } from "../components/SettingsDialog";
 import { fmtDateTime, fmtDuration, fmtScore } from "../format";
 import { getSettings, useSettings } from "../settings";
@@ -279,6 +280,7 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
           </table>
         )}
       </section>
+      <JudgeFooter />
       {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
     </div>
   );

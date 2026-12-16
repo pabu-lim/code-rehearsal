@@ -72,7 +72,8 @@ wsl -d Ubuntu -- bash -lc "~/code-rehearsal/scripts/install.sh --autostart"
   - 처음 실행할 때 윈도우가 "이 파일을 여시겠습니까?"(VBScript)라고 물으면 "열기"를 누르세요.
 - 직접 열려면: Ubuntu 창에서 `~/code-rehearsal/scripts/start.sh` 실행 후 브라우저에서 <http://localhost:7878>
 - 채점기를 켤 때마다 GitHub에서 **최신 문제와 코드를 자동으로 받아옵니다**(`git pull`).
-- 끄기: Ubuntu 창에서 `~/code-rehearsal/scripts/stop.sh`, 또는 PowerShell에서 `wsl --shutdown` (WSL 전체 종료)
+- 브라우저를 닫아도 채점기는 뒤에서 계속 켜져 있습니다 (PC를 끄면 같이 꺼짐).
+- 끄기: 첫 화면 맨 아래 **[채점기 종료]**, 또는 PowerShell에서 `wsl -d Ubuntu -- bash -lc "~/code-rehearsal/scripts/stop.sh"`
 
 ---
 
@@ -253,11 +254,16 @@ git add problems && git commit -m "문제 추가" && git push  # 다른 PC에도
 
 ## 7. 업데이트
 
-채점기를 켤 때 자동으로 `git pull` 합니다. 시작 시 "격리 실행기가 업데이트되었습니다"라는 안내가 나오면 한 번만 다시 설치하세요:
+- **첫 화면 맨 아래 [업데이트 후 다시 시작]**을 누르면 최신 버전을 받아 채점기를 다시 켜고 페이지를 새로고침합니다. 옆에 현재 버전(커밋)이 표시됩니다.
+  진행 중인 시험의 코드와 남은 시간은 그대로 유지됩니다.
+- 채점기를 새로 켤 때(바탕화면 아이콘, PC 재부팅 후)도 자동으로 `git pull` 합니다.
+- 첫 화면에 **"격리 실행기를 다시 설치해야 합니다"** 안내가 나오면 PowerShell에서 한 번만 다시 설치하세요:
 
-```bash
-~/code-rehearsal/scripts/install.sh
-```
+  ```powershell
+  wsl -d Ubuntu -- bash -lc "~/code-rehearsal/scripts/install.sh"
+  ```
+
+> 이 버튼이 생기기 전에 켜 둔 채점기는 버튼을 누르면 꺼지기만 합니다. 그때는 바탕화면 아이콘으로 한 번 직접 켜 주세요. 그다음부터는 버튼으로 업데이트됩니다.
 
 ## 8. 문제 해결
 

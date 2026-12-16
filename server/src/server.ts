@@ -1,8 +1,10 @@
 // 로컬 채점기 HTTP 서버: 화면(web/dist)과 API를 함께 제공한다.
+import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { config } from "./config.ts";
+import { config, INSTALLED_RUNBOX, ROOT } from "./config.ts";
 import {
   activeExam,
   createExam,
@@ -38,6 +40,34 @@ import {
   syncErrorMessage,
 } from "./sync.ts";
 import type { Exam } from "./exams.ts";
+
+// ---------- 채점기 정보 (버전, 격리 실행기 재설치 필요 여부) ----------
+function versionInfo() {
+  try {
+    const [hash, date] = execFileSync("git", ["-C", ROOT, "log", "-1", "--format=%h|%cs"], { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim()
+      .split("|");
+    return { hash, date };
+  } catch {
+    return { hash: "", date: "" };
+  }
+}
+const VERSION = versionInfo();
+
+function runboxStatus(): "ok" | "outdated" | "missing" {
+  const stamp = path.join(path.dirname(INSTALLED_RUNBOX), "runbox.src-sha256");
+  if (!fs.existsSync(INSTALLED_RUNBOX) || !fs.existsSync(stamp)) return "missing";
+  const src = crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, "native/runbox.c"))).digest("hex");
+  return fs.readFileSync(stamp, "utf8").trim() === src ? "ok" : "outdated";
+}
+const RUNBOX = runboxStatus();
+
+/** 응답을 보낸 뒤 프로세스를 끝낸다. 75 = start.sh가 git pull 후 다시 켬 */
+const EXIT_RESTART = 75;
+function exitSoon(code: number) {
+  setTimeout(() => process.exit(code), 300);
+}
 
 // ---------- 기록 동기화 ----------
 const syncOn = () => syncConfig() !== null && getNickname() !== "";
@@ -180,7 +210,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
   const body = m === "GET" ? {} : await readBody(req);
 
   if (m === "GET" && parts[0] === "health") {
-    return send(res, 200, { ok: true, now: Date.now() });
+    return send(res, 200, { ok: true, now: Date.now(), version: VERSION, runbox: RUNBOX });
   }
   if (m === "GET" && parts[0] === "sets" && parts.length === 1) {
     const sets = listSetIds().map((id) => {
@@ -201,6 +231,12 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
   }
   if (m === "GET" && parts[0] === "sets" && parts.length === 2) {
     return send(res, 200, publicSet(parts[1]));
+  }
+  if (m === "POST" && parts[0] === "admin" && (parts[1] === "restart" || parts[1] === "shutdown")) {
+    send(res, 200, { ok: true });
+    console.log(`[${new Date().toISOString()}] 사이트에서 ${parts[1] === "restart" ? "업데이트 후 다시 시작" : "종료"} 요청`);
+    exitSoon(parts[1] === "restart" ? EXIT_RESTART : 0);
+    return;
   }
   if (parts[0] === "profile") {
     if (m === "POST") {

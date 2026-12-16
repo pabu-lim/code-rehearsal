@@ -24,7 +24,17 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   return data as T;
 }
 
+export interface Health {
+  ok: boolean;
+  now: number;
+  version: { hash: string; date: string };
+  runbox: "ok" | "outdated" | "missing";
+}
+
 export const api = {
+  health: () => call<Health>("GET", "/api/health"),
+  restart: () => call("POST", "/api/admin/restart"),
+  shutdown: () => call("POST", "/api/admin/shutdown"),
   sets: () => call<SetSummary[]>("GET", "/api/sets"),
   set: (id: string) => call<ProblemSet>("GET", `/api/sets/${encodeURIComponent(id)}`),
   exams: () => call<History>("GET", "/api/exams"),

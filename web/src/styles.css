@@ -781,3 +781,22 @@ summary {
 .nick-card .full {
   flex-basis: 100%;
 }
+.judge-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 4px;
+  border-top: 1px solid var(--line);
+}
+.judge-footer .notice {
+  color: var(--green);
+}
+.small-btn {
+  font-size: 12.5px;
+  padding: 5px 10px;
+  color: var(--muted);
+}
+.warn-card {
+  border-color: var(--yellow);
+}
