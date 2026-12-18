@@ -1,0 +1,15 @@
+{
+  "title": "도로 공사",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<int>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "maps",
+        "type": "vector<string>"
+      }
+    ]
+  }
+}

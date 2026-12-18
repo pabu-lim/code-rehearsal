@@ -1,0 +1,19 @@
+{
+  "title": "배차 대기열",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<int>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "k",
+        "type": "int"
+      },
+      {
+        "name": "requests",
+        "type": "vector<vector<int>>"
+      }
+    ]
+  }
+}

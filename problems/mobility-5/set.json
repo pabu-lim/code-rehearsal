@@ -1,0 +1,9 @@
+{
+  "name": "카카오모빌리티 대비 모의고사 5회",
+  "timeLimitMin": 140,
+  "problems": [
+    "nearest-kickboard",
+    "traffic-window",
+    "min-charge-cost"
+  ]
+}

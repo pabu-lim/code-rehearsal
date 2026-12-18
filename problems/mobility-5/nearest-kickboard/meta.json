@@ -1,0 +1,23 @@
+{
+  "title": "킥보드 찾기",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<int>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "kickboards",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "users",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "minBattery",
+        "type": "int"
+      }
+    ]
+  }
+}

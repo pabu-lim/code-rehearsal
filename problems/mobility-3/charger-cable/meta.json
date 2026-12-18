@@ -1,0 +1,23 @@
+{
+  "title": "충전소 케이블 연결",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "long long",
+    "name": "solution",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      },
+      {
+        "name": "links",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "costs",
+        "type": "vector<vector<int>>"
+      }
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "title": "교통량 집중 구간",
+  "score": 100,
+  "timeLimitSec": 1,
+  "signature": {
+    "returnType": "vector<int>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "counts",
+        "type": "vector<int>"
+      },
+      {
+        "name": "K",
+        "type": "long long"
+      }
+    ]
+  }
+}

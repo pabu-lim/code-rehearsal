@@ -1,0 +1,23 @@
+{
+  "title": "구간 단속",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<string>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "records",
+        "type": "vector<string>"
+      },
+      {
+        "name": "length",
+        "type": "int"
+      },
+      {
+        "name": "limit",
+        "type": "int"
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "카카오모빌리티 대비 모의고사 3회",
+  "timeLimitMin": 140,
+  "problems": [
+    "bus-arrival",
+    "charger-cable",
+    "dispatch-queue"
+  ]
+}

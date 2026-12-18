@@ -1,0 +1,19 @@
+{
+  "title": "버스 도착 안내",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<string>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "buses",
+        "type": "vector<string>"
+      },
+      {
+        "name": "now",
+        "type": "string"
+      }
+    ]
+  }
+}

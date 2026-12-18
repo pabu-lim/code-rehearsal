@@ -1,0 +1,23 @@
+{
+  "title": "충전 비용 최소화",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "long long",
+    "name": "solution",
+    "params": [
+      {
+        "name": "L",
+        "type": "int"
+      },
+      {
+        "name": "stations",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "C",
+        "type": "int"
+      }
+    ]
+  }
+}

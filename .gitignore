@@ -3,3 +3,4 @@ native/build/
 web/node_modules/
 *.log
 .env
+__pycache__/

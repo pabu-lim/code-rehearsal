@@ -1,0 +1,23 @@
+{
+  "title": "최소 환승",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "int",
+    "name": "solution",
+    "params": [
+      {
+        "name": "routes",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "source",
+        "type": "int"
+      },
+      {
+        "name": "target",
+        "type": "int"
+      }
+    ]
+  }
+}
