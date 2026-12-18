@@ -11,26 +11,41 @@ export interface ProblemReport {
   warnings: string;
 }
 
-export function problemReport(p: ProblemRecord): ProblemReport {
+/** [a, b] 구간 안에서 일시정지했던 시간 */
+export function pausedWithin(e: Exam, a: number, b: number): number {
+  return (e.pauses ?? []).reduce((sum, p) => {
+    const s = Math.max(a, p.start);
+    const t = Math.min(b, p.end ?? b);
+    return sum + Math.max(0, t - s);
+  }, 0);
+}
+
+export function pauseSummary(e: Exam): string {
+  const n = (e.pauses ?? []).length;
+  return n ? `일시정지 ${n}회(총 ${fmtDuration(e.pausedMs ?? pausedWithin(e, e.startedAt, e.endedAt ?? Date.now()))})` : "";
+}
+
+export function problemReport(p: ProblemRecord, e?: Exam): ProblemReport {
   const final = p.submissions.at(-1);
   const failed = (final?.cases ?? []).map((c, i) => ({ n: i + 1, c })).filter((x) => x.c.verdict !== "pass");
   return {
     rec: p,
     final,
     score: final?.score ?? 0,
-    elapsedMs: p.firstOpenedAt && final ? final.at - p.firstOpenedAt : null,
+    // 일시정지한 시간은 뺀다
+    elapsedMs: p.firstOpenedAt && final ? final.at - p.firstOpenedAt - (e ? pausedWithin(e, p.firstOpenedAt, final.at) : 0) : null,
     failed,
     warnings: (final?.compile?.ok ? final.compile.warnings : p.lastRunWarnings) || "",
   };
 }
 
 export function examTotals(e: Exam) {
-  const reports = e.problems.map(problemReport);
+  const reports = e.problems.map((p) => problemReport(p, e));
   return {
     reports,
     score: reports.reduce((a, r) => a + r.score, 0),
     max: e.problems.reduce((a, p) => a + p.maxScore, 0),
-    usedMs: (e.endedAt ?? Date.now()) - e.startedAt,
+    usedMs: (e.endedAt ?? Date.now()) - e.startedAt - pausedWithin(e, e.startedAt, e.endedAt ?? Date.now()),
   };
 }
 
@@ -46,7 +61,7 @@ export function toMarkdown(e: Exam): string {
   L.push("");
   L.push(`- 모드: ${e.mode === "real" ? "실전" : "연습"}`);
   L.push(
-    `- 일시: ${fmtDateTime(e.startedAt)} ~ ${e.endedAt ? fmtTime(e.endedAt) : "진행 중"} (사용 ${fmtDuration(t.usedMs)} / 제한 ${fmtDuration(e.durationMs)}${e.endReason === "timeout" ? ", 시간 종료" : ""})`,
+    `- 일시: ${fmtDateTime(e.startedAt)} ~ ${e.endedAt ? fmtTime(e.endedAt) : "진행 중"} (사용 ${fmtDuration(t.usedMs)} / 제한 ${fmtDuration(e.durationMs)}${e.endReason === "timeout" ? ", 시간 종료" : ""}${pauseSummary(e) ? `, ${pauseSummary(e)} — 사용 시간에서 제외` : ""})`,
   );
   L.push(`- 총점: **${fmtScore(t.score)} / ${fmtScore(t.max)}**`);
   L.push(`- 언어: C++ (g++ ${e.flags})`);

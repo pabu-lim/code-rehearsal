@@ -63,4 +63,6 @@ export const api = {
   finish: (id: string, codes: Record<string, string>, reason: "manual" | "timeout") =>
     call<Exam>("POST", `/api/exams/${id}/finish`, { codes, reason }),
   remove: (id: string) => call("DELETE", `/api/exams/${id}`),
+  pause: (id: string) => call<Exam>("POST", `/api/exams/${id}/pause`),
+  resume: (id: string) => call<Exam>("POST", `/api/exams/${id}/resume`),
 };

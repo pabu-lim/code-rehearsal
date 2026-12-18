@@ -16,7 +16,9 @@ import {
   listExams,
   loadExam,
   markOpened,
+  pauseExam,
   publicExam,
+  resumeExam,
   runInExam,
   save,
   saveCode,
@@ -292,6 +294,9 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       }
       if (local) deleteExam(id);
       return send(res, 200, { ok: true });
+    }
+    if (m === "POST" && (parts[2] === "pause" || parts[2] === "resume")) {
+      return send(res, 200, publicExam(parts[2] === "pause" ? pauseExam(id) : resumeExam(id)));
     }
     if (m === "POST" && parts[2] === "open") {
       markOpened(id, str(body.problemId, "problemId"));

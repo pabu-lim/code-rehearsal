@@ -156,6 +156,7 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
           <div>
             <b>진행 중인 시험</b>: {active.setName} ({active.mode === "real" ? "실전" : "연습"} 모드) · 남은 시간{" "}
             {fmtDuration(active.deadline - active.serverNow)}
+            {active.paused && " (일시정지 중)"}
           </div>
           <button className="btn primary" onClick={onExam}>
             이어서 풀기

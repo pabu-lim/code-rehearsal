@@ -102,6 +102,9 @@ export interface Exam {
   endReason: "manual" | "timeout" | null;
   deadline: number;
   serverNow: number;
+  paused: boolean; // 일시정지 중인지
+  pausedMs: number; // 일시정지한 시간의 합
+  pauses?: { start: number; end: number | null }[];
   problems: ProblemRecord[];
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { Markdown } from "../components/Markdown";
 import { caseLine, fmtDateTime, fmtDuration, fmtScore, fmtTime } from "../format";
-import { downloadMarkdown, examTotals, toMarkdown } from "../report";
+import { downloadMarkdown, examTotals, pauseSummary, toMarkdown } from "../report";
 import type { Exam } from "../types";
 
 export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
@@ -79,6 +79,7 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
           <div>
             {fmtDateTime(exam.startedAt)} ~ {fmtTime(exam.endedAt)} · 사용 {fmtDuration(t.usedMs)} / {fmtDuration(exam.durationMs)}
             {exam.endReason === "timeout" && " · 시간 종료"}
+            {pauseSummary(exam) && ` · ${pauseSummary(exam)} (사용 시간에서 제외)`}
           </div>
           <div className="muted">컴파일 옵션: {exam.flags}</div>
         </div>

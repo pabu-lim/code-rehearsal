@@ -469,6 +469,38 @@ pre.out {
   }
 }
 
+/* 일시정지: 문제와 코드를 완전히 가린다 */
+.pause-screen {
+  position: fixed;
+  inset: 52px 0 0 0;
+  background: var(--bg);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pause-box {
+  text-align: center;
+  max-width: 460px;
+  line-height: 1.7;
+}
+.pause-title {
+  font-size: 28px;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+.pause-time {
+  font-size: 16px;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.pause-time b {
+  font-family: var(--mono);
+  font-size: 22px;
+  color: var(--text);
+  margin-left: 6px;
+}
+
 /* ---------- 모달 ---------- */
 .modal-back {
   position: fixed;

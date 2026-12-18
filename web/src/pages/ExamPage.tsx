@@ -111,6 +111,25 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
   };
 
   // ---- 시험 종료 ----
+  const [pausing, setPausing] = useState(false);
+  const togglePause = async (pause: boolean) => {
+    if (!exam) return;
+    setPausing(true);
+    try {
+      if (pause) {
+        for (const pid of Object.keys(saveTimers.current)) flushSave(pid);
+        (document.activeElement as HTMLElement | null)?.blur();
+      }
+      const e = pause ? await api.pause(exam.id) : await api.resume(exam.id);
+      skew.current = e.serverNow - Date.now();
+      setExam(e);
+    } catch (err) {
+      alert((err as Error).message);
+    } finally {
+      setPausing(false);
+    }
+  };
+
   const finish = useCallback(
     async (reason: "manual" | "timeout") => {
       if (!exam || finishing) return;
@@ -133,7 +152,8 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
     const t = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(t);
   }, []);
-  const remaining = exam ? exam.deadline - (now + skew.current) : 0;
+  // 일시정지 중에는 남은 시간이 멈춰 있다
+  const remaining = !exam ? 0 : exam.paused ? exam.deadline - exam.serverNow : exam.deadline - (now + skew.current);
   useEffect(() => {
     if (exam && remaining <= 0 && !finishing) void finish("timeout");
   }, [exam, remaining, finishing, finish]);
@@ -202,6 +222,9 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
         <div className={`timer ${low ? "low" : ""}`}>
           남은 시간 <b>{fmtClock(remaining)}</b>
         </div>
+        <button className="btn ghost" onClick={() => void togglePause(true)} disabled={!!finishing || pausing || exam.paused}>
+          {exam.paused ? "일시정지 중" : "일시정지"}
+        </button>
         <button className="btn ghost" onClick={() => setDialog("settings")}>
           설정
         </button>
@@ -260,6 +283,7 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
                         inlineSuggest: { enabled: false },
                         tabCompletion: "off",
                         hover: { enabled: settings.autocomplete ? "on" : "off" },
+                        readOnly: exam.paused,
                       }}
                     />
                   </div>
@@ -340,6 +364,24 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
           onOk={() => void finish("manual")}
           onCancel={() => setDialog("")}
         />
+      )}
+      {exam.paused && !finishing && (
+        <div className="pause-screen">
+          <div className="pause-box">
+            <div className="pause-title">일시정지</div>
+            <div className="pause-time">
+              남은 시간 <b>{fmtClock(remaining)}</b>
+            </div>
+            <p className="muted">
+              일시정지 중에는 문제와 코드가 가려지고, 코드 실행과 제출을 할 수 없습니다.
+              <br />
+              일시정지한 시간은 리포트에 기록되며, 사용 시간에서는 빠집니다.
+            </p>
+            <button className="btn primary big" onClick={() => void togglePause(false)} disabled={pausing}>
+              계속하기
+            </button>
+          </div>
+        </div>
       )}
       {finishing && (
         <div className="modal-back">

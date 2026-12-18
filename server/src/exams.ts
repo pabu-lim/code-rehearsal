@@ -49,6 +49,7 @@ export interface Exam {
   endedAt: number | null;
   endReason: "manual" | "timeout" | null;
   problems: ProblemRecord[];
+  pauses?: { start: number; end: number | null }[]; // 일시정지 구간 (end가 null이면 일시정지 중)
   owner?: string; // 시험을 본 닉네임
   syncedTo?: string; // 클라우드에 올린 닉네임 (올렸으면)
 }
@@ -101,7 +102,13 @@ export class HttpError extends Error {
   }
 }
 
-export const deadline = (e: Exam) => e.startedAt + e.durationMs;
+/** now까지 일시정지했던 시간의 합 */
+export function pausedMs(e: Exam, now = Date.now()): number {
+  return (e.pauses ?? []).reduce((a, p) => a + Math.max(0, Math.min(p.end ?? now, now) - p.start), 0);
+}
+export const isPaused = (e: Exam) => (e.pauses ?? []).some((p) => p.end === null);
+/** 시험이 끝나는 시각 (일시정지한 시간만큼 뒤로 밀림. 일시정지 중이면 지금 재개한다고 보고 계산) */
+export const deadline = (e: Exam, now = Date.now()) => e.startedAt + e.durationMs + pausedMs(e, now);
 
 // 문제 세트 캐시 (파일이 바뀌면 서버 재시작 없이 다시 읽도록 매번 읽는다 — 작으므로 충분히 빠름)
 function problemOf(set: ProblemSet, id: string): Problem {
@@ -160,7 +167,30 @@ function rec(e: Exam, pid: string): ProblemRecord {
 
 function assertOpen(e: Exam, grace = 0) {
   if (e.endedAt !== null) throw new HttpError(409, "이미 종료된 시험입니다");
+  if (isPaused(e)) throw new HttpError(409, "일시정지 중입니다. [계속하기]를 누른 뒤 다시 시도하세요.");
   if (Date.now() > deadline(e) + grace) throw new HttpError(409, "시험 시간이 끝났습니다");
+}
+
+export function pauseExam(id: string): Exam {
+  const e = loadExam(id);
+  if (e.endedAt !== null) throw new HttpError(409, "이미 종료된 시험입니다");
+  if (Date.now() > deadline(e)) throw new HttpError(409, "시험 시간이 끝났습니다");
+  if (!isPaused(e)) {
+    e.pauses = [...(e.pauses ?? []), { start: Date.now(), end: null }];
+    save(e);
+  }
+  return e;
+}
+
+export function resumeExam(id: string): Exam {
+  const e = loadExam(id);
+  if (e.endedAt !== null) throw new HttpError(409, "이미 종료된 시험입니다");
+  const p = (e.pauses ?? []).find((x) => x.end === null);
+  if (p) {
+    p.end = Date.now();
+    save(e);
+  }
+  return e;
 }
 
 export function markOpened(id: string, pid: string): Exam {
@@ -314,6 +344,7 @@ export function finishExam(id: string, codes: Record<string, string>, reason: "m
     const e = loadExam(id);
     if (e.endedAt !== null) return e;
     const now = Date.now();
+    for (const p of e.pauses ?? []) if (p.end === null) p.end = now;
     for (const pr of e.problems) {
       const c = codes[pr.id];
       if (typeof c === "string" && c !== pr.code) {
@@ -338,7 +369,7 @@ export function finishExam(id: string, codes: Record<string, string>, reason: "m
 
 /** 시간이 지난 진행 중 시험은 저장된 코드로 자동 종료 (브라우저를 닫아 둔 경우) */
 export async function expireIfNeeded(e: Exam | null): Promise<Exam | null> {
-  if (e && e.endedAt === null && Date.now() > deadline(e) + 5_000) {
+  if (e && e.endedAt === null && !isPaused(e) && Date.now() > deadline(e) + 5_000) {
     return finishExam(e.id, {}, "timeout");
   }
   return e;
@@ -357,6 +388,8 @@ export function publicExam(e: Exam) {
     ...e,
     serverNow: Date.now(),
     deadline: deadline(e),
+    paused: isPaused(e),
+    pausedMs: pausedMs(e, e.endedAt ?? Date.now()),
     problems: e.problems.map((p) => ({
       ...p,
       lastRunWarnings: done ? p.lastRunWarnings : undefined,
