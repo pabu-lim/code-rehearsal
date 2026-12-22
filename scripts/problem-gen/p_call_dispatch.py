@@ -57,7 +57,7 @@ for (n, T, maxlen, fmax, rest) in [(20, 200, 30, 100, 0), (100, 1000, 100, 1000,
                                    (20000, 1000000, 50000, 1000000, 1000), (20000, 1000000, 30, 10, 3)]:
     hidden.append((rand_calls(rnd, n, T, maxlen, fmax), rest))
 
-meta = {"title": "콜 배차 최대 수익", "score": 100, "timeLimitSec": 3,
+meta = {"title": "콜 배차 최대 수익", "tags": ["DP", "이분 탐색", "정렬", "오버플로 주의"], "score": 100, "timeLimitSec": 3,
         "signature": {"returnType": "long long", "name": "solution",
                       "params": [{"name": "calls", "type": "vector<vector<int>>"}, {"name": "rest", "type": "int"}]}}
 

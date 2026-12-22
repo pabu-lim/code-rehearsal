@@ -73,7 +73,7 @@ for _c in hidden:
     g, k = _c
     assert 1 <= len(g) <= 100 and all(1 <= len(r) <= 100 and len(r) == len(g[0]) for r in g) and 1 <= k <= 10000
 
-meta = {"title": "주차 구역 나누기", "score": 100, "timeLimitSec": 10,
+meta = {"title": "주차 구역 나누기", "tags": ["DFS", "격자 탐색"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "vector<int>", "name": "solution",
                       "params": [{"name": "maps", "type": "vector<string>"}, {"name": "k", "type": "int"}]}}
 

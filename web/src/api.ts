@@ -1,3 +1,4 @@
+import type { CoachData } from "./accountReport";
 import type { CustomCase, Exam, History, Profile, ProblemSet, RunResponse, SetSummary, SubmitResponse } from "./types";
 
 export class ApiError extends Error {
@@ -65,5 +66,6 @@ export const api = {
   remove: (id: string) => call("DELETE", `/api/exams/${id}`),
   pause: (id: string) => call<Exam>("POST", `/api/exams/${id}/pause`),
   retry: (id: string) => call<Exam>("POST", `/api/exams/${id}/retry`),
+  coach: () => call<CoachData>("GET", "/api/exams/coach"),
   resume: (id: string) => call<Exam>("POST", `/api/exams/${id}/resume`),
 };

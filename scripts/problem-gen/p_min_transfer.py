@@ -88,7 +88,7 @@ for (nr, maxlen, nstops) in [(10, 5, 30), (50, 20, 300), (200, 100, 5000), (500,
 for _c in hidden:
     assert 1 <= len(_c[0]) <= 500 and sum(len(r) for r in _c[0]) <= 100000
 
-meta = {"title": "최소 환승", "score": 100, "timeLimitSec": 10,
+meta = {"title": "최소 환승", "tags": ["BFS", "그래프"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "int", "name": "solution",
                       "params": [{"name": "routes", "type": "vector<vector<int>>"}, {"name": "source", "type": "int"},
                                  {"name": "target", "type": "int"}]}}

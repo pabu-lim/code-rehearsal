@@ -97,7 +97,7 @@ for (ncars, mp, length, limit) in [(5, 2, 2000, 100), (20, 3, 1500, 80), (100, 4
 for _c in hidden:
     assert 1 <= len(_c[0]) <= 30000, len(_c[0])
 
-meta = {"title": "구간 단속", "score": 100, "timeLimitSec": 10,
+meta = {"title": "구간 단속", "tags": ["구현", "문자열 파싱", "해시맵"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "vector<string>", "name": "solution",
                       "params": [{"name": "records", "type": "vector<string>"}, {"name": "length", "type": "int"},
                                  {"name": "limit", "type": "int"}]}}

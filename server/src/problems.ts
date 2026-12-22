@@ -9,6 +9,7 @@ import type { CaseInput } from "./judge/engine.ts";
 export interface Problem {
   id: string;
   title: string;
+  tags: string[]; // 유형 태그 (시험 화면에는 보내지 않음, 코치용 자료에만 사용)
   score: number;
   timeLimitSec: number;
   memoryLimitMb?: number;
@@ -59,6 +60,7 @@ export function loadProblem(setDir: string, id: string): Problem {
   return {
     id,
     title: String(meta.title ?? id),
+    tags: Array.isArray(meta.tags) ? meta.tags.map(String) : [],
     score: Number(meta.score ?? 100),
     timeLimitSec: Number(meta.timeLimitSec ?? 10),
     memoryLimitMb: meta.memoryLimitMb === undefined ? undefined : Number(meta.memoryLimitMb),

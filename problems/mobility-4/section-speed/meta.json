@@ -1,5 +1,10 @@
 {
   "title": "구간 단속",
+  "tags": [
+    "구현",
+    "문자열 파싱",
+    "해시맵"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

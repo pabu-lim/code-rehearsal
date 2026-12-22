@@ -95,7 +95,7 @@ for (n, nl, nc, cmax, conn) in [(10, 3, 20, 50, True), (100, 30, 300, 1000, True
                                 (20000, 0, 30000, 3, True)]:
     hidden.append(rand_case(rnd, n, nl, nc, cmax, conn))
 
-meta = {"title": "충전소 케이블 연결", "score": 100, "timeLimitSec": 10,
+meta = {"title": "충전소 케이블 연결", "tags": ["유니온 파인드", "최소 신장 트리", "오버플로 주의"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "long long", "name": "solution",
                       "params": [{"name": "n", "type": "int"}, {"name": "links", "type": "vector<vector<int>>"},
                                  {"name": "costs", "type": "vector<vector<int>>"}]}}

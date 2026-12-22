@@ -82,7 +82,7 @@ for _c in hidden:
     n, e, d = _c
     assert 1 <= n <= 10000 and len(e) == n - 1 and len(set(d)) == len(d) and all(1 <= x <= n for x in d)
 
-meta = {"title": "배달 트리", "score": 100, "timeLimitSec": 10,
+meta = {"title": "배달 트리", "tags": ["DFS", "트리"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "int", "name": "solution",
                       "params": [{"name": "n", "type": "int"}, {"name": "edges", "type": "vector<vector<int>>"},
                                  {"name": "deliveries", "type": "vector<int>"}]}}

@@ -114,7 +114,7 @@ import json as _json
 for _c in _json.load(open(__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "extra.json")))["ev"]:
     hidden.append(tuple(_c))
 
-meta = {"title": "전기차 충전 경로", "score": 100, "timeLimitSec": 10,
+meta = {"title": "전기차 충전 경로", "tags": ["BFS", "상태 공간 탐색"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "int", "name": "solution",
                       "params": [{"name": "maps", "type": "vector<string>"}, {"name": "battery", "type": "int"}]}}
 

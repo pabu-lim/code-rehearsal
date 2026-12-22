@@ -85,7 +85,7 @@ for n in [5, 10, 30, 60, 100, 100, 100]:
     now = rnd.randint(0, 1439)
     hidden.append((rand_buses(rnd, n, now), hm(now)))
 
-meta = {"title": "버스 도착 안내", "score": 100, "timeLimitSec": 10,
+meta = {"title": "버스 도착 안내", "tags": ["구현", "시간 계산", "정렬"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "vector<string>", "name": "solution",
                       "params": [{"name": "buses", "type": "vector<string>"}, {"name": "now", "type": "string"}]}}
 

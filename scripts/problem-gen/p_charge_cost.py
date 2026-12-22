@@ -119,7 +119,7 @@ for _c in hidden:
     assert 1 <= L <= 10**6 and 1 <= len(sts) <= 1000 and 1 <= C <= 1000
     assert 0 in ps and len(set(ps)) == len(ps) and all(0 <= p < L for p in ps) and all(1 <= s[1] <= 10000 for s in sts)
 
-meta = {"title": "충전 비용 최소화", "score": 100, "timeLimitSec": 10,
+meta = {"title": "충전 비용 최소화", "tags": ["DP", "그리디", "오버플로 주의"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "long long", "name": "solution",
                       "params": [{"name": "L", "type": "int"}, {"name": "stations", "type": "vector<vector<int>>"},
                                  {"name": "C", "type": "int"}]}}

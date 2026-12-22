@@ -1,5 +1,11 @@
 {
   "title": "콜 배차 최대 수익",
+  "tags": [
+    "DP",
+    "이분 탐색",
+    "정렬",
+    "오버플로 주의"
+  ],
   "score": 100,
   "timeLimitSec": 3,
   "signature": {

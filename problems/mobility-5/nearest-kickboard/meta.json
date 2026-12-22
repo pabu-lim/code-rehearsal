@@ -1,5 +1,10 @@
 {
   "title": "킥보드 찾기",
+  "tags": [
+    "구현",
+    "동점 처리",
+    "오버플로 주의"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

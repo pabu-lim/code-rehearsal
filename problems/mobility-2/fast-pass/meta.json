@@ -1,5 +1,9 @@
 {
   "title": "고속 패스",
+  "tags": [
+    "다익스트라",
+    "상태 공간 탐색"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

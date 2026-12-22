@@ -1,5 +1,9 @@
 {
   "title": "교통량 집중 구간",
+  "tags": [
+    "투 포인터",
+    "오버플로 주의"
+  ],
   "score": 100,
   "timeLimitSec": 1,
   "signature": {

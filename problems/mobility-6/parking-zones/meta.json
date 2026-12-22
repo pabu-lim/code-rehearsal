@@ -1,5 +1,9 @@
 {
   "title": "주차 구역 나누기",
+  "tags": [
+    "DFS",
+    "격자 탐색"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

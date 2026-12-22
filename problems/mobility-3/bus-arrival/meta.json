@@ -1,5 +1,10 @@
 {
   "title": "버스 도착 안내",
+  "tags": [
+    "구현",
+    "시간 계산",
+    "정렬"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

@@ -88,7 +88,7 @@ examples = [
     (["S.D", ".#.", "D.D"],),
 ]
 
-meta = {"title": "배달 순서", "score": 100, "timeLimitSec": 10,
+meta = {"title": "배달 순서", "tags": ["BFS", "백트래킹"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "int", "name": "solution",
                       "params": [{"name": "maps", "type": "vector<string>"}]}}
 

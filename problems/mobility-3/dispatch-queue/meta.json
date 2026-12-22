@@ -1,5 +1,10 @@
 {
   "title": "배차 대기열",
+  "tags": [
+    "우선순위 큐",
+    "시뮬레이션",
+    "오버플로 주의"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

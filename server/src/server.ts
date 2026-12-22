@@ -134,6 +134,39 @@ async function loadExamAnywhere(id: string): Promise<Exam> {
   }
 }
 
+/** 계정(닉네임) 단위 코치용 자료: 끝난 시험 전체(클라우드 포함) + 다시 풀기 + 문제 유형 태그 */
+async function coachData() {
+  const { items, syncError } = await history();
+  const exams: Exam[] = [];
+  const failed: string[] = [];
+  for (const it of items) {
+    if (it.endedAt === null) continue;
+    try {
+      exams.push(await loadExamAnywhere(it.id));
+    } catch {
+      failed.push(it.id);
+    }
+  }
+  const ids = new Set(exams.map((e) => e.id));
+  const retries = listExams().filter((e) => e.retryOf && ids.has(e.retryOf));
+  const tags: Record<string, string[]> = {};
+  for (const setId of new Set(exams.map((e) => e.setId))) {
+    try {
+      for (const p of loadSet(setId).problems) tags[`${setId}/${p.id}`] = p.tags;
+    } catch {
+      // 지금은 없는 세트
+    }
+  }
+  return {
+    nickname: getNickname(),
+    exams: exams.sort((a, b) => a.startedAt - b.startedAt).map(publicExam),
+    retries: retries.map(publicExam),
+    tags,
+    syncError,
+    failed,
+  };
+}
+
 function pushInBackground(e: Exam) {
   if (!syncOn()) return;
   const nick = getNickname();
@@ -256,6 +289,9 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
   if (parts[0] === "exams") {
     if (m === "GET" && parts.length === 1) {
       return send(res, 200, await history());
+    }
+    if (m === "GET" && parts[1] === "coach") {
+      return send(res, 200, await coachData());
     }
     if (m === "GET" && parts[1] === "active") {
       const e = await expireIfNeeded(activeExam());

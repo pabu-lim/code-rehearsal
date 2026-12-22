@@ -1,5 +1,10 @@
 {
   "title": "택시 요금 정산",
+  "tags": [
+    "구현",
+    "문자열 파싱",
+    "정렬"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

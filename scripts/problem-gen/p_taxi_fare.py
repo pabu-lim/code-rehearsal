@@ -84,7 +84,7 @@ for n, k in [(20, 3), (50, 10), (200, 30), (1000, 5), (1000, 200), (1000, 1000)]
 # 이름 길이 10, 모든 기록 같은 사람
 hidden.append(([f"abcdefghij {rand_time(rnd)} {rand_dist(rnd)}" for _ in range(1000)],))
 
-meta = {"title": "택시 요금 정산", "score": 100, "timeLimitSec": 10,
+meta = {"title": "택시 요금 정산", "tags": ["구현", "문자열 파싱", "정렬"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "vector<string>", "name": "solution",
                       "params": [{"name": "records", "type": "vector<string>"}]}}
 

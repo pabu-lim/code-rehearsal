@@ -80,7 +80,7 @@ import json as _json, os as _os
 for _k, _r in _json.load(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "extra_dispatch.json"))):
     hidden.append((_k, _r))
 
-meta = {"title": "배차 대기열", "score": 100, "timeLimitSec": 10,
+meta = {"title": "배차 대기열", "tags": ["우선순위 큐", "시뮬레이션", "오버플로 주의"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "vector<int>", "name": "solution",
                       "params": [{"name": "k", "type": "int"}, {"name": "requests", "type": "vector<vector<int>>"}]}}
 

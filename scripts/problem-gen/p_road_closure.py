@@ -74,7 +74,7 @@ for _c in hidden:
     assert 1 <= n <= 10000 and len(roads) <= 50000 and all(1 <= a <= n and 1 <= b <= n and a != b for a, b in roads)
     assert len(set(closed)) == len(closed) and all(1 <= c <= len(roads) for c in closed)
 
-meta = {"title": "통제된 도로", "score": 100, "timeLimitSec": 10,
+meta = {"title": "통제된 도로", "tags": ["DFS", "그래프"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "vector<int>", "name": "solution",
                       "params": [{"name": "n", "type": "int"}, {"name": "roads", "type": "vector<vector<int>>"},
                                  {"name": "closed", "type": "vector<int>"}]}}

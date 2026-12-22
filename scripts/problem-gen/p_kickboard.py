@@ -69,7 +69,7 @@ for _c in hidden:
     assert all(-B <= v <= B for k in kb for v in k[:2]) and all(0 <= k[2] <= 100 for k in kb)
     assert all(-B <= v <= B for u in us for v in u)
 
-meta = {"title": "킥보드 찾기", "score": 100, "timeLimitSec": 10,
+meta = {"title": "킥보드 찾기", "tags": ["구현", "동점 처리", "오버플로 주의"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "vector<int>", "name": "solution",
                       "params": [{"name": "kickboards", "type": "vector<vector<int>>"},
                                  {"name": "users", "type": "vector<vector<int>>"}, {"name": "minBattery", "type": "int"}]}}

@@ -62,7 +62,7 @@ for (n, L, kmode) in [(10, 100, "rand"), (30, 1000, "rand"), (1000, 10**6, "smal
     k = {"rand": rnd.randint(0, n), "small": rnd.randint(1, 20), "half": n // 2, "all": n}[kmode]
     hidden.append((L, st, k))
 
-meta = {"title": "최소 배터리 용량", "score": 100, "timeLimitSec": 10,
+meta = {"title": "최소 배터리 용량", "tags": ["이분 탐색", "그리디"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "int", "name": "solution",
                       "params": [{"name": "L", "type": "int"}, {"name": "stations", "type": "vector<int>"},
                                  {"name": "k", "type": "int"}]}}

@@ -1,5 +1,9 @@
 {
   "title": "가장 가까운 충전소",
+  "tags": [
+    "BFS",
+    "다중 시작점 BFS"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

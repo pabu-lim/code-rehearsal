@@ -501,6 +501,16 @@ pre.out {
   margin-left: 6px;
 }
 
+.history-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.history-head h2 {
+  margin: 0 !important;
+}
+
 /* 다시 풀기 */
 .badge.retry {
   background: #2c3f5b;

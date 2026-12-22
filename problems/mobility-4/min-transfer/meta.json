@@ -1,5 +1,9 @@
 {
   "title": "최소 환승",
+  "tags": [
+    "BFS",
+    "그래프"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

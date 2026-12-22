@@ -1,10 +1,19 @@
 {
   "title": "배달 로봇",
+  "tags": [
+    "BFS",
+    "격자 탐색"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {
     "returnType": "int",
     "name": "solution",
-    "params": [{ "name": "maps", "type": "vector<string>" }]
+    "params": [
+      {
+        "name": "maps",
+        "type": "vector<string>"
+      }
+    ]
   }
 }

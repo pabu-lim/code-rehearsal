@@ -94,7 +94,7 @@ for _c in hidden:
     assert all(len(r) == len(t[0][0]) and 1 <= len(r) <= 50 for g in t for r in g)
     assert sum(r.count("S") for g in t for r in g) == 1 and sum(r.count("T") for g in t for r in g) == 1
 
-meta = {"title": "주차 타워", "score": 100, "timeLimitSec": 10,
+meta = {"title": "주차 타워", "tags": ["BFS", "격자 탐색"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "int", "name": "solution",
                       "params": [{"name": "floors", "type": "vector<vector<string>>"}]}}
 

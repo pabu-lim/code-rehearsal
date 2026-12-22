@@ -1,5 +1,9 @@
 {
   "title": "과속 구간 탐지",
+  "tags": [
+    "구현",
+    "구간 병합"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

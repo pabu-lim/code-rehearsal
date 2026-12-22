@@ -54,7 +54,7 @@ for (n, mode, kfrac) in [(100, "rand", 0.1), (1000, "sparse", 0.05), (10000, "ra
 for _c in hidden:
     assert 1 <= len(_c[0]) <= 100000 and all(0 <= v <= M for v in _c[0]) and 1 <= _c[1] <= 10**15
 
-meta = {"title": "교통량 집중 구간", "score": 100, "timeLimitSec": 1,
+meta = {"title": "교통량 집중 구간", "tags": ["투 포인터", "오버플로 주의"], "score": 100, "timeLimitSec": 1,
         "signature": {"returnType": "vector<int>", "name": "solution",
                       "params": [{"name": "counts", "type": "vector<int>"}, {"name": "K", "type": "long long"}]}}
 

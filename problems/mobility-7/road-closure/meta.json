@@ -1,5 +1,9 @@
 {
   "title": "통제된 도로",
+  "tags": [
+    "DFS",
+    "그래프"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

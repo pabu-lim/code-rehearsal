@@ -32,6 +32,7 @@ fs.writeFileSync(
   JSON.stringify(
     {
       title: title ?? pid,
+      tags: ["구현"], // 유형 태그 (코치용 종합 리포트에서 유형별 점수로 집계, 시험 화면에는 안 보임)
       score: 100,
       timeLimitSec: 10,
       signature: {

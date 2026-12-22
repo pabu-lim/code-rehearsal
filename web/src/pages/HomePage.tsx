@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { accountMarkdown, copyText, downloadText } from "../accountReport";
 import { api } from "../api";
 import { JudgeFooter } from "../components/JudgeFooter";
 import { SettingsDialog } from "../components/SettingsDialog";
@@ -53,6 +54,26 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
   useEffect(refresh, []);
 
   const sel = sets?.find((s) => s.id === setId);
+
+  // 계정(닉네임) 단위 코치용 종합 리포트
+  const [coachBusy, setCoachBusy] = useState<"" | "copy" | "download">("");
+  const [coachMsg, setCoachMsg] = useState("");
+  const coachAll = async (how: "copy" | "download") => {
+    setCoachBusy(how);
+    setCoachMsg("");
+    try {
+      const d = await api.coach();
+      const md = accountMarkdown(d);
+      if (how === "copy") await copyText(md);
+      else downloadText(`coach-${d.nickname || "all"}-${new Date().toISOString().slice(0, 10)}.md`, md);
+      const warn = d.syncError ? " · 클라우드 연결 실패로 이 PC 기록만" : "";
+      setCoachMsg(`${how === "copy" ? "복사했습니다" : "다운로드했습니다"} · 시험 ${d.exams.length}회, ${md.length.toLocaleString()}자${warn}`);
+    } catch (e) {
+      setCoachMsg(`실패: ${(e as Error).message}`);
+    } finally {
+      setCoachBusy("");
+    }
+  };
   const needNick = profile !== null && !profile.nickname;
 
   const saveNick = async () => {
@@ -228,7 +249,17 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
       )}
 
       <section className="card">
-        <h2>지난 시험 기록</h2>
+        <div className="history-head">
+          <h2>지난 시험 기록</h2>
+          <span className="grow" />
+          {coachMsg && <span className="muted small">{coachMsg}</span>}
+          <button className="btn small-btn" disabled={!history.length || !!coachBusy} onClick={() => void coachAll("download")}>
+            전체 다운로드
+          </button>
+          <button className="btn primary small-btn" disabled={!history.length || !!coachBusy} onClick={() => void coachAll("copy")}>
+            {coachBusy === "copy" ? "모으는 중…" : "코치용 전체 복사"}
+          </button>
+        </div>
         {loadingHistory && history.length === 0 ? (
           <p className="muted">
             <span className="spinner" /> 기록을 불러오는 중…

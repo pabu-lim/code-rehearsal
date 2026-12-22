@@ -93,7 +93,7 @@ for _c in hidden:
     assert 1 <= len(g) <= 100 and all(2 <= len(r) <= 100 and len(r) == len(g[0]) for r in g)
     assert sum(r.count("S") for r in g) == 1 and sum(r.count("E") for r in g) == 1
 
-meta = {"title": "도로 공사", "score": 100, "timeLimitSec": 10,
+meta = {"title": "도로 공사", "tags": ["다익스트라", "격자 탐색"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "vector<int>", "name": "solution",
                       "params": [{"name": "maps", "type": "vector<string>"}]}}
 

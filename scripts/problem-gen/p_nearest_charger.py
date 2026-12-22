@@ -87,7 +87,7 @@ for _c in hidden:
     g = _c[0]
     assert 1 <= len(g) <= 300 and all(1 <= len(r) <= 300 and len(r) == len(g[0]) for r in g) and any("C" in r for r in g)
 
-meta = {"title": "가장 가까운 충전소", "score": 100, "timeLimitSec": 10,
+meta = {"title": "가장 가까운 충전소", "tags": ["BFS", "다중 시작점 BFS"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "vector<int>", "name": "solution",
                       "params": [{"name": "maps", "type": "vector<string>"}]}}
 

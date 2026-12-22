@@ -1,5 +1,10 @@
 {
   "title": "충전 비용 최소화",
+  "tags": [
+    "DP",
+    "그리디",
+    "오버플로 주의"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

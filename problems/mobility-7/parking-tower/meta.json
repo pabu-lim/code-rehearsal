@@ -1,5 +1,9 @@
 {
   "title": "주차 타워",
+  "tags": [
+    "BFS",
+    "격자 탐색"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

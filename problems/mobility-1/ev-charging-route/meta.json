@@ -1,5 +1,9 @@
 {
   "title": "전기차 충전 경로",
+  "tags": [
+    "BFS",
+    "상태 공간 탐색"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

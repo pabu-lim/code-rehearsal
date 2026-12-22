@@ -1,5 +1,9 @@
 {
   "title": "최소 배터리 용량",
+  "tags": [
+    "이분 탐색",
+    "그리디"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

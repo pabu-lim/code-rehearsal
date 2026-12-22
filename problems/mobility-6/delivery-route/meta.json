@@ -1,5 +1,9 @@
 {
   "title": "배달 순서",
+  "tags": [
+    "BFS",
+    "백트래킹"
+  ],
   "score": 100,
   "timeLimitSec": 10,
   "signature": {

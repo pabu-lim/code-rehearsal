@@ -78,7 +78,7 @@ for (n, burst, t, g) in [(100, True, 3, 2), (1000, True, 10, 5), (1000, False, 2
     limit = rnd.randint(40, 120)
     hidden.append((gen(rnd, n, limit, 0.3, burst), limit, t, g))
 
-meta = {"title": "과속 구간 탐지", "score": 100, "timeLimitSec": 10,
+meta = {"title": "과속 구간 탐지", "tags": ["구현", "구간 병합"], "score": 100, "timeLimitSec": 10,
         "signature": {"returnType": "vector<vector<int>>", "name": "solution",
                       "params": [{"name": "speeds", "type": "vector<int>"}, {"name": "limit", "type": "int"},
                                  {"name": "t", "type": "int"}, {"name": "g", "type": "int"}]}}
