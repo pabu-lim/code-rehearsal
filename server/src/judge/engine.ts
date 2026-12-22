@@ -9,7 +9,7 @@ import { display, get, parseJson, stringify, type JVal } from "./json.ts";
 import { runSandbox, type SandboxReport } from "./sandbox.ts";
 import { valuesEqual, type Signature } from "./types.ts";
 
-export type Verdict = "pass" | "fail" | "tle" | "rte" | "input_error" | "error";
+export type Verdict = "pass" | "fail" | "tle" | "mle" | "rte" | "input_error" | "error";
 
 export interface CaseInput {
   input: JVal; // 인자 배열
@@ -243,15 +243,25 @@ const SIGNALS: Record<number, string> = {
   25: "SIGXFSZ (출력 크기 제한 초과)",
 };
 
-function interpret(rep: SandboxReport, resText: string, stderr: string, sig: Signature, expected: JVal, limitMs: number) {
-  const base = { memMb: Math.round((rep.maxRssKb / 1024) * 100) / 100 };
+/**
+ * 메모리 판정: 실제로 쓴 메모리(최대 RSS)가 제한을 넘으면 메모리 초과.
+ * 가상 주소 공간 제한(RLIMIT_AS)은 폭주를 막는 안전장치로 넉넉하게 둔다.
+ */
+export const addressSpaceMb = (memLimitMb: number) => Math.max(memLimitMb * 2, memLimitMb + 256);
+
+function interpret(rep: SandboxReport, resText: string, stderr: string, sig: Signature, expected: JVal, limitMs: number, memLimitMb: number) {
+  const usedMb = Math.round((rep.maxRssKb / 1024) * 100) / 100;
+  const base = { memMb: usedMb };
   if (rep.status === "error") return { ...base, verdict: "error" as Verdict, timeMs: null, detail: `채점기 오류: ${rep.message}` };
+  if (usedMb > memLimitMb || (rep.status === "signaled" && rep.signal === 6 && /bad_alloc/.test(stderr))) {
+    const how = usedMb > memLimitMb ? `사용 ${usedMb.toFixed(1)}MB` : "할당 실패(std::bad_alloc)";
+    return { ...base, verdict: "mle" as Verdict, timeMs: null, detail: `메모리 초과 (${how} / 제한 ${memLimitMb}MB)` };
+  }
   if (rep.status === "timeout" || (rep.status === "signaled" && rep.signal === 24) || (rep.status === "signaled" && rep.signal === 9 && rep.cpuMs >= limitMs)) {
     return { ...base, verdict: "tle" as Verdict, timeMs: null, detail: `실행 시간 ${limitMs / 1000}초 초과로 강제 종료` };
   }
   if (rep.status === "signaled") {
     let detail = `신호 ${rep.signal}: ${SIGNALS[rep.signal] ?? "알 수 없는 신호"}`;
-    if (rep.signal === 6 && /bad_alloc/.test(stderr)) detail = `메모리 초과 (std::bad_alloc, 제한 ${config.runMemMb}MB)`;
     if (rep.signal === 25) detail = `출력 크기 제한 초과 (${config.outputLimitMb}MB)`;
     return { ...base, verdict: "rte" as Verdict, timeMs: null, detail };
   }
@@ -292,7 +302,7 @@ export async function runCase(dir: string, sig: Signature, c: CaseInput, limitMs
       cwd: dir,
       argv: [path.join(dir, "a.out")],
       timeMs: limitMs,
-      memMb,
+      memMb: addressSpaceMb(memMb),
       stackMb,
       stdinPath: p("in.json"),
       stdoutPath: p("out.txt"),
@@ -301,7 +311,7 @@ export async function runCase(dir: string, sig: Signature, c: CaseInput, limitMs
     });
     const stdout = readText(p("out.txt"), 4096);
     const stderr = readText(p("err.txt"), 4096);
-    const r = interpret(rep, readText(p("res.json"), 32 * 1024 * 1024), stderr, sig, c.expected, limitMs);
+    const r = interpret(rep, readText(p("res.json"), 32 * 1024 * 1024), stderr, sig, c.expected, limitMs, memMb);
     return { ...r, expected: display(c.expected), stdout, stderr };
   } finally {
     fs.rmSync(io, { recursive: true, force: true });

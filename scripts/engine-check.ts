@@ -18,6 +18,7 @@ const label: Record<string, string> = {
   pass: "통과",
   fail: "실패",
   tle: "실패 (시간 초과)",
+  mle: "실패 (메모리 초과)",
   rte: "실패 (런타임 에러)",
   input_error: "실패 (입력 형식 오류)",
   error: "채점기 오류",
@@ -132,9 +133,19 @@ await scenario(
   all("rte"),
 );
 await scenario(
-  "메모리 초과 (1GB 제한)",
-  HEAD + "int solution(vector<string> maps) {\n    vector<vector<int>> v;\n    while (true) v.emplace_back(1 << 24, 1);\n    return v.size();\n}\n",
-  all("rte"),
+  "메모리 200MB 사용 (제한 128MB → 메모리 초과)",
+  HEAD + "int solution(vector<string> maps) {\n    vector<int> v(50000000, 1);\n    return v[maps.size()] + (int)maps.size() * 0;\n}\n",
+  all("mle"),
+);
+await scenario(
+  "메모리 100MB 사용 (제한 128MB 안 → 메모리 초과 아님)",
+  HEAD + "int solution(vector<string> maps) {\n    vector<int> v(25000000, 1);\n    return v[maps.size()] * 0 + 5;\n}\n",
+  (r) => r.compile.ok && r.results.every((c) => c.verdict !== "mle" && c.verdict !== "rte"),
+);
+await scenario(
+  "한 번에 2GB 할당 (할당 실패 → 메모리 초과)",
+  HEAD + "int solution(vector<string> maps) {\n    vector<long long> v(250000000);\n    return v.size();\n}\n",
+  all("mle"),
 );
 
 console.log(failures ? `\n✘ 예상과 다른 시나리오 ${failures}개` : "\n✔ 모든 시나리오가 예상대로 동작");

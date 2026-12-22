@@ -330,7 +330,7 @@ export async function submit(id: string, pid: string, code: string) {
     total: sub.total,
     score: sub.score,
     maxScore: pr.maxScore,
-    cases: sub.cases.map((c) => ({ verdict: c.verdict, timeMs: c.timeMs, memMb: c.memMb, detail: c.verdict === "tle" || c.verdict === "rte" ? c.detail : undefined })),
+    cases: sub.cases.map((c) => ({ verdict: c.verdict, timeMs: c.timeMs, memMb: c.memMb, detail: c.verdict === "tle" || c.verdict === "mle" || c.verdict === "rte" ? c.detail : undefined })),
   };
 }
 

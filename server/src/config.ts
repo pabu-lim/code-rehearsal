@@ -26,7 +26,8 @@ export const config = {
   defaultFlags: "-std=c++17 -O2",
   compileTimeMs: 30_000,
   compileMemMb: 2048,
-  runMemMb: Number(process.env.CR_RUN_MEM_MB ?? 1024),
+  // 케이스당 메모리 제한 기본값 (문제별로 meta.json의 memoryLimitMb로 바꿀 수 있음)
+  runMemMb: Number(process.env.CR_RUN_MEM_MB ?? 128),
   runStackMb: Number(process.env.CR_RUN_STACK_MB ?? 8),
   outputLimitMb: 16,
   maxQueue: 5,

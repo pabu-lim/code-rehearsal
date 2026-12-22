@@ -1,4 +1,4 @@
-export type Verdict = "pass" | "fail" | "tle" | "rte" | "input_error" | "error";
+export type Verdict = "pass" | "fail" | "tle" | "mle" | "rte" | "input_error" | "error";
 
 export interface Param {
   name: string;

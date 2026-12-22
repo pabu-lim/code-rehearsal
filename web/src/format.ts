@@ -4,6 +4,7 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
   pass: "통과",
   fail: "실패",
   tle: "실패 (시간 초과)",
+  mle: "실패 (메모리 초과)",
   rte: "실패 (런타임 에러)",
   input_error: "실패 (입력 형식 오류)",
   error: "채점기 오류",

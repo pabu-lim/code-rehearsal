@@ -8,15 +8,18 @@ export function buildSource(userCode: string, sig: Signature): string {
 }
 
 export function generateMain(sig: Signature): string {
+  const n = sig.params.length;
   const lines: string[] = [];
   lines.push('#include "judge.hpp"');
   lines.push("int main() {");
-  lines.push(`  std::vector<crj::Json> crj_args = crj::read_args(${sig.params.length});`);
+  lines.push("  crj::Input crj_in = crj::read_input();");
   sig.params.forEach((p, i) => {
     const t = cppName(p.type);
-    lines.push(`  ${t} crj_p${i} = crj::From<${t}>::get(crj_args[${i}]);`);
+    lines.push(`  ${t} crj_p${i} = crj::Read<${t}>::get(crj_in);`);
+    lines.push(`  crj::after_arg(crj_in, ${i}, ${n});`);
   });
-  lines.push("  std::vector<crj::Json>().swap(crj_args);");
+  if (n === 0) lines.push("  crj_in.expect(']', \"인자 배열의 닫는 괄호 ]가 필요합니다\");");
+  lines.push("  crj::release(crj_in);  // 입력 원문은 solution 호출 전에 해제");
   const args = sig.params.map((_, i) => `crj_p${i}`).join(", ");
   lines.push("  auto crj_t0 = std::chrono::steady_clock::now();");
   lines.push(`  ${cppName(sig.returnType)} crj_r = ${sig.name}(${args});`);
