@@ -1,0 +1,19 @@
+{
+  "title": "주차 구역 나누기",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<int>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "maps",
+        "type": "vector<string>"
+      },
+      {
+        "name": "k",
+        "type": "int"
+      }
+    ]
+  }
+}

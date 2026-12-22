@@ -1,0 +1,23 @@
+{
+  "title": "배달 트리",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "int",
+    "name": "solution",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      },
+      {
+        "name": "edges",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "deliveries",
+        "type": "vector<int>"
+      }
+    ]
+  }
+}

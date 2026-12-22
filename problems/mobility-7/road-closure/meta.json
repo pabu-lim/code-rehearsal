@@ -1,0 +1,23 @@
+{
+  "title": "통제된 도로",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<int>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      },
+      {
+        "name": "roads",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "closed",
+        "type": "vector<int>"
+      }
+    ]
+  }
+}

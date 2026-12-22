@@ -1,0 +1,15 @@
+{
+  "title": "배달 순서",
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "int",
+    "name": "solution",
+    "params": [
+      {
+        "name": "maps",
+        "type": "vector<string>"
+      }
+    ]
+  }
+}

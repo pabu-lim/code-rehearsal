@@ -1,0 +1,9 @@
+{
+  "name": "카카오모빌리티 대비 모의고사 6회 (BFS/DFS)",
+  "timeLimitMin": 90,
+  "problems": [
+    "parking-zones",
+    "nearest-charger",
+    "delivery-route"
+  ]
+}
