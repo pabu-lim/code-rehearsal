@@ -8,6 +8,7 @@ import { config, INSTALLED_RUNBOX, ROOT } from "./config.ts";
 import {
   activeExam,
   createExam,
+  createRetry,
   deleteExam,
   examSummary,
   expireIfNeeded,
@@ -88,7 +89,7 @@ async function pushPending(nick: string, exams: Exam[]) {
 async function history() {
   await expireIfNeeded(activeExam());
   const nick = getNickname();
-  const local = listExams().filter((e) => !e.owner || !nick || e.owner === nick);
+  const local = listExams().filter((e) => !e.retryOf && (!e.owner || !nick || e.owner === nick));
   const items = new Map<string, ReturnType<typeof examSummary> & { where: "local" | "cloud" | "both" }>();
   for (const e of local) items.set(e.id, { ...examSummary(e), where: "local" });
   let syncError = "";
@@ -294,6 +295,9 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       }
       if (local) deleteExam(id);
       return send(res, 200, { ok: true });
+    }
+    if (m === "POST" && parts[2] === "retry") {
+      return send(res, 200, publicExam(createRetry(await loadExamAnywhere(id))));
     }
     if (m === "POST" && (parts[2] === "pause" || parts[2] === "resume")) {
       return send(res, 200, publicExam(parts[2] === "pause" ? pauseExam(id) : resumeExam(id)));

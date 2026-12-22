@@ -80,6 +80,7 @@ export function ResultPanel({ out }: { out: Output }) {
         <div className={`summary ${passed === d.results.length ? "pass" : "fail"}`}>
           테스트 결과 〉 {d.results.length}개 중 {passed}개 성공
         </div>
+        <Warnings text={d.compile.warnings} />
       </div>
     );
   }
@@ -114,6 +115,23 @@ export function ResultPanel({ out }: { out: Output }) {
           합계: {fmtScore(d.score)} / {fmtScore(d.maxScore)}
         </div>
       </div>
+      {d.cases.some((c) => c.reveal && c.verdict !== "pass") && (
+        <>
+          <div className="grade-title reveal-title">실패한 케이스</div>
+          {d.cases.map((c, i) => (c.reveal && c.verdict !== "pass" ? <RunCase key={i} c={c} i={i} /> : null))}
+        </>
+      )}
+      <Warnings text={d.compile.warnings} />
+    </div>
+  );
+}
+
+function Warnings({ text }: { text?: string }) {
+  if (!text?.trim()) return null;
+  return (
+    <div className="warn-block">
+      <div className="case-title">컴파일 경고</div>
+      <pre className="mono compile-msg warn">{text}</pre>
     </div>
   );
 }

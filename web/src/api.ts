@@ -64,5 +64,6 @@ export const api = {
     call<Exam>("POST", `/api/exams/${id}/finish`, { codes, reason }),
   remove: (id: string) => call("DELETE", `/api/exams/${id}`),
   pause: (id: string) => call<Exam>("POST", `/api/exams/${id}/pause`),
+  retry: (id: string) => call<Exam>("POST", `/api/exams/${id}/retry`),
   resume: (id: string) => call<Exam>("POST", `/api/exams/${id}/resume`),
 };

@@ -51,6 +51,7 @@ export interface Exam {
   problems: ProblemRecord[];
   pauses?: { start: number; end: number | null }[]; // 일시정지 구간 (end가 null이면 일시정지 중)
   owner?: string; // 시험을 본 닉네임
+  retryOf?: string; // '다시 풀기' 세션이면 원래 시험 id (시간 제한 없음, 기록 목록·진행 중 시험에 포함하지 않음)
   syncedTo?: string; // 클라우드에 올린 닉네임 (올렸으면)
 }
 
@@ -108,7 +109,9 @@ export function pausedMs(e: Exam, now = Date.now()): number {
 }
 export const isPaused = (e: Exam) => (e.pauses ?? []).some((p) => p.end === null);
 /** 시험이 끝나는 시각 (일시정지한 시간만큼 뒤로 밀림. 일시정지 중이면 지금 재개한다고 보고 계산) */
-export const deadline = (e: Exam, now = Date.now()) => e.startedAt + e.durationMs + pausedMs(e, now);
+export const isRetry = (e: Exam) => !!e.retryOf;
+export const deadline = (e: Exam, now = Date.now()) =>
+  isRetry(e) ? Number.MAX_SAFE_INTEGER : e.startedAt + e.durationMs + pausedMs(e, now);
 
 // 문제 세트 캐시 (파일이 바뀌면 서버 재시작 없이 다시 읽도록 매번 읽는다 — 작으므로 충분히 빠름)
 function problemOf(set: ProblemSet, id: string): Problem {
@@ -118,7 +121,7 @@ function problemOf(set: ProblemSet, id: string): Problem {
 }
 
 export function activeExam(): Exam | null {
-  const e = listExams().find((x) => x.endedAt === null) ?? null;
+  const e = listExams().find((x) => x.endedAt === null && !isRetry(x)) ?? null;
   return e;
 }
 
@@ -173,6 +176,7 @@ function assertOpen(e: Exam, grace = 0) {
 
 export function pauseExam(id: string): Exam {
   const e = loadExam(id);
+  if (isRetry(e)) throw new HttpError(409, "다시 풀기에는 시간 제한이 없습니다");
   if (e.endedAt !== null) throw new HttpError(409, "이미 종료된 시험입니다");
   if (Date.now() > deadline(e)) throw new HttpError(409, "시험 시간이 끝났습니다");
   if (!isPaused(e)) {
@@ -268,7 +272,8 @@ export async function runInExam(id: string, pid: string, code: string, custom: C
   pr.lastRunWarnings = r.compile.warnings;
   save(e2);
   return {
-    compile: { ok: r.compile.ok, message: r.compile.message }, // 경고는 시험 중 숨김
+    // 경고는 시험 중 숨김 (다시 풀기에서는 보여 줌)
+    compile: { ok: r.compile.ok, message: r.compile.message, warnings: isRetry(e2) ? r.compile.warnings : undefined },
     results: r.results.map((c, i) => ({
       ...c,
       expected: clip(c.expected),
@@ -321,6 +326,19 @@ export async function submit(id: string, pid: string, code: string) {
   pr.codeSavedAt = Date.now();
   save(e2);
   if (e2.mode === "real") return { mode: "real" as const, at: sub.at };
+  if (isRetry(e2)) {
+    // 다시 풀기: 시험이 끝났으므로 실패한 케이스의 입력·기댓값·내 출력과 경고까지 공개
+    return {
+      mode: "practice" as const,
+      at: sub.at,
+      compile: { ok: sub.compile.ok, message: sub.compile.message, warnings: sub.compile.warnings },
+      passed: sub.passed,
+      total: sub.total,
+      score: sub.score,
+      maxScore: pr.maxScore,
+      cases: sub.cases.map((c) => ({ ...c, reveal: true })),
+    };
+  }
   // 연습 모드: 케이스별 결과 공개(숨은 케이스의 입력·기댓값·출력은 시험 중 보내지 않음)
   return {
     mode: "practice" as const,
@@ -378,12 +396,56 @@ export async function expireIfNeeded(e: Exam | null): Promise<Exam | null> {
 export function deleteExam(id: string) {
   const e = loadExam(id);
   fs.rmSync(path.join(dir(), `${e.id}.json`), { force: true });
+  fs.rmSync(path.join(dir(), `${retryId(e.id)}.json`), { force: true }); // 이 시험의 '다시 풀기'도 함께 삭제
+}
+
+// ---------- 다시 풀기 ----------
+const retryId = (id: string) => `${id}-retry`;
+
+/** 끝난 시험을 최종 코드에서 시간 제한 없이 다시 풀기. 이미 있으면 이어서 */
+export function createRetry(orig: Exam): Exam {
+  if (orig.endedAt === null) throw new HttpError(409, "시험이 끝난 뒤에 다시 풀 수 있습니다");
+  if (isRetry(orig)) return orig;
+  const id = retryId(orig.id);
+  if (fs.existsSync(path.join(dir(), `${id}.json`))) return loadExam(id);
+  const now = Date.now();
+  const e: Exam = {
+    id,
+    setId: orig.setId,
+    setName: orig.setName,
+    mode: "practice",
+    flags: orig.flags,
+    startedAt: now,
+    durationMs: 0,
+    endedAt: null,
+    endReason: null,
+    owner: orig.owner,
+    retryOf: orig.id,
+    problems: orig.problems.map((p) => {
+      const finalCode = p.submissions.at(-1)?.code ?? p.code;
+      return {
+        id: p.id,
+        title: p.title,
+        maxScore: p.maxScore,
+        statement: p.statement,
+        starter: finalCode, // [초기화]하면 시험 때 최종 코드로
+        code: finalCode,
+        codeSavedAt: now,
+        firstOpenedAt: null,
+        runCount: 0,
+        lastRunWarnings: "",
+        submissions: [],
+      };
+    }),
+  };
+  save(e);
+  return e;
 }
 
 // ---------- 화면용 변환 ----------
 /** 시험 중에는 제출 결과를 숨긴다(연습 모드는 케이스별 판정만) */
 export function publicExam(e: Exam) {
-  const done = e.endedAt !== null;
+  const done = e.endedAt !== null || isRetry(e);
   return {
     ...e,
     serverNow: Date.now(),

@@ -25,6 +25,9 @@ function App() {
   const report = useCallback((id: string) => go(`#/report/${id}`), [go]);
 
   if (hash.startsWith("#/exam")) return <ExamPage onFinished={report} onHome={home} />;
+  // 다시 풀기: #/retry/<세션 id>/<문제 id>
+  const rt = /^#\/retry\/([\w-]+)(?:\/([\w-]+))?/.exec(hash);
+  if (rt) return <ExamPage key={rt[1]} retryId={rt[1]} initialPid={rt[2]} onFinished={report} onHome={home} />;
   const m = /^#\/report\/([\w-]+)/.exec(hash);
   if (m) return <ReportPage key={m[1]} id={m[1]} onHome={home} />;
   return <HomePage onExam={() => go("#/exam")} onReport={report} />;

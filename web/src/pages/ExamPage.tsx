@@ -11,7 +11,17 @@ import "../monaco";
 import { loadCases, localCode, storeCases, storeLocalCode, useSettings } from "../settings";
 import type { CustomCase, Exam, ProblemSet } from "../types";
 
-export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => void; onHome: () => void }) {
+export function ExamPage({
+  onFinished,
+  onHome,
+  retryId,
+  initialPid,
+}: {
+  onFinished: (id: string) => void;
+  onHome: () => void;
+  retryId?: string; // '다시 풀기' 세션 (시간 제한 없음)
+  initialPid?: string;
+}) {
   const settings = useSettings();
   const [exam, setExam] = useState<Exam | null>(null);
   const [set, setSet] = useState<ProblemSet | null>(null);
@@ -34,8 +44,9 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
   useEffect(() => {
     (async () => {
       try {
-        const e = await api.active();
+        const e = retryId ? await api.exam(retryId) : await api.active();
         if (!e) return onHome();
+        if (retryId) setIdx(Math.max(0, e.problems.findIndex((p) => p.id === initialPid)));
         skew.current = e.serverNow - Date.now();
         const s = await api.set(e.setId);
         const c: Record<string, string> = {};
@@ -59,7 +70,7 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
         setLoadError((err as Error).message);
       }
     })();
-  }, [onHome]);
+  }, [onHome, retryId, initialPid]);
 
   const problems = exam?.problems ?? [];
   const cur = problems[Math.min(idx, Math.max(0, problems.length - 1))];
@@ -68,7 +79,7 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
   // 문제를 처음 연 시각 기록
   useEffect(() => {
     if (exam && cur) void api.open(exam.id, cur.id).catch(() => undefined);
-    sessionStorage.setItem("cr.tab", String(idx));
+    if (exam && !exam.retryOf) sessionStorage.setItem("cr.tab", String(idx));
   }, [exam, cur, idx]);
 
   // ---- 코드 저장 (브라우저 즉시 + 채점기 0.8초 뒤) ----
@@ -155,7 +166,7 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
   // 일시정지 중에는 남은 시간이 멈춰 있다
   const remaining = !exam ? 0 : exam.paused ? exam.deadline - exam.serverNow : exam.deadline - (now + skew.current);
   useEffect(() => {
-    if (exam && remaining <= 0 && !finishing) void finish("timeout");
+    if (exam && !exam.retryOf && remaining <= 0 && !finishing) void finish("timeout");
   }, [exam, remaining, finishing, finish]);
 
   if (loadError)
@@ -208,7 +219,11 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
     <div className="exam">
       <header className="topbar">
         <div className="exam-name">
-          <span className={`badge ${exam.mode}`}>{exam.mode === "real" ? "실전 모드" : "연습 모드"}</span>
+          {exam.retryOf ? (
+            <span className="badge retry">다시 풀기 · 시간 제한 없음</span>
+          ) : (
+            <span className={`badge ${exam.mode}`}>{exam.mode === "real" ? "실전 모드" : "연습 모드"}</span>
+          )}
         </div>
         <nav className="tabs">
           {problems.map((p, i) => (
@@ -219,18 +234,34 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
           ))}
         </nav>
         <span className="grow" />
-        <div className={`timer ${low ? "low" : ""}`}>
-          남은 시간 <b>{fmtClock(remaining)}</b>
-        </div>
-        <button className="btn ghost" onClick={() => void togglePause(true)} disabled={!!finishing || pausing || exam.paused}>
-          {exam.paused ? "일시정지 중" : "일시정지"}
-        </button>
+        {!exam.retryOf && (
+          <>
+            <div className={`timer ${low ? "low" : ""}`}>
+              남은 시간 <b>{fmtClock(remaining)}</b>
+            </div>
+            <button className="btn ghost" onClick={() => void togglePause(true)} disabled={!!finishing || pausing || exam.paused}>
+              {exam.paused ? "일시정지 중" : "일시정지"}
+            </button>
+          </>
+        )}
         <button className="btn ghost" onClick={() => setDialog("settings")}>
           설정
         </button>
-        <button className="btn end" onClick={() => setDialog("finish")}>
-          시험 종료
-        </button>
+        {exam.retryOf ? (
+          <button
+            className="btn end"
+            onClick={() => {
+              for (const p of Object.keys(saveTimers.current)) flushSave(p);
+              onFinished(exam.retryOf!);
+            }}
+          >
+            리포트로 돌아가기
+          </button>
+        ) : (
+          <button className="btn end" onClick={() => setDialog("finish")}>
+            시험 종료
+          </button>
+        )}
       </header>
 
       <div className="exam-body">
@@ -336,7 +367,7 @@ export function ExamPage({ onFinished, onHome }: { onFinished: (id: string) => v
       {dialog === "reset" && (
         <Confirm
           title="코드 초기화"
-          message="작성한 코드를 지우고 초기 코드로 되돌릴까요?"
+          message={exam.retryOf ? "고친 코드를 지우고 시험 때 최종 코드로 되돌릴까요?" : "작성한 코드를 지우고 초기 코드로 되돌릴까요?"}
           ok="초기화"
           onOk={() => {
             // 에디터에 직접 반영 (Ctrl+Z로 되돌릴 수 있음). onChange가 저장까지 처리한다.

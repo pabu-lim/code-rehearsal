@@ -9,6 +9,18 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
   const [exam, setExam] = useState<Exam | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  // 시간 제한 없이 최종 코드에서 다시 풀기 (이미 있으면 이어서)
+  const retry = async (pid?: string) => {
+    setRetrying(true);
+    try {
+      const e = await api.retry(id);
+      location.hash = `#/retry/${e.id}${pid ? `/${pid}` : ""}`;
+    } catch (err) {
+      alert((err as Error).message);
+      setRetrying(false);
+    }
+  };
 
   useEffect(() => {
     api.exam(id).then(setExam, (e) => setError((e as Error).message));
@@ -60,6 +72,9 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
         </button>
         <h1>시험 리포트</h1>
         <span className="grow" />
+        <button className="btn" onClick={() => void retry()} disabled={retrying}>
+          다시 풀기
+        </button>
         <button className="btn primary" onClick={copy}>
           {copied ? "복사했습니다 ✓" : "코치용 복사"}
         </button>
@@ -121,6 +136,9 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
             <span className="muted">
               — {fmtScore(r.score)} / {fmtScore(r.rec.maxScore)}
             </span>
+            <button className="btn small-btn retry-btn" onClick={() => void retry(r.rec.id)} disabled={retrying}>
+              이 문제 다시 풀기
+            </button>
           </h2>
           <div className="facts">
             <span>처음 연 시각 {r.rec.firstOpenedAt ? fmtTime(r.rec.firstOpenedAt) : "-"}</span>

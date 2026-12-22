@@ -501,6 +501,29 @@ pre.out {
   margin-left: 6px;
 }
 
+/* 다시 풀기 */
+.badge.retry {
+  background: #2c3f5b;
+  color: #bcd6ff;
+}
+.problem-report h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.problem-report h2 .retry-btn {
+  margin-left: auto;
+}
+.reveal-title {
+  margin-top: 16px;
+}
+.warn-block {
+  margin-top: 14px;
+}
+.compile-msg.warn {
+  color: var(--yellow);
+}
+
 /* ---------- 모달 ---------- */
 .modal-back {
   position: fixed;

@@ -55,6 +55,7 @@ export interface CaseResult {
   detail?: string;
   input?: string | string[];
   custom?: boolean;
+  reveal?: boolean; // 다시 풀기: 숨은 케이스 내용까지 공개
 }
 
 export interface CompileInfo {
@@ -106,6 +107,7 @@ export interface Exam {
   pausedMs: number; // 일시정지한 시간의 합
   pauses?: { start: number; end: number | null }[];
   problems: ProblemRecord[];
+  retryOf?: string; // '다시 풀기' 세션이면 원래 시험 id
 }
 
 export interface ExamSummary {
