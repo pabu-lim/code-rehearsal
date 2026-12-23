@@ -1,0 +1,28 @@
+{
+  "title": "환승 시간표",
+  "tags": [
+    "다익스트라",
+    "시간 계산",
+    "오버플로 주의"
+  ],
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "long long",
+    "name": "solution",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      },
+      {
+        "name": "lines",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "t0",
+        "type": "int"
+      }
+    ]
+  }
+}

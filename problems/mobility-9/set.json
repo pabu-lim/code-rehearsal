@@ -1,0 +1,9 @@
+{
+  "name": "카카오모빌리티 대비 모의고사 9회",
+  "timeLimitMin": 140,
+  "problems": [
+    "same-route",
+    "bus-timetable",
+    "travel-pass"
+  ]
+}

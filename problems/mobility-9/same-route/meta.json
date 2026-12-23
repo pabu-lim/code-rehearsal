@@ -1,0 +1,20 @@
+{
+  "title": "같은 노선 찾기",
+  "tags": [
+    "해시",
+    "문자열 파싱",
+    "오버플로 주의"
+  ],
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "long long",
+    "name": "solution",
+    "params": [
+      {
+        "name": "trips",
+        "type": "vector<string>"
+      }
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "title": "승차장 배차",
+  "tags": [
+    "매개변수 탐색",
+    "이분 탐색",
+    "오버플로 주의"
+  ],
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "long long",
+    "name": "solution",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      },
+      {
+        "name": "stands",
+        "type": "vector<vector<int>>"
+      }
+    ]
+  }
+}

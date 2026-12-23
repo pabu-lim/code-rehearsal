@@ -1,0 +1,21 @@
+{
+  "title": "가장 빠른 길의 수",
+  "tags": [
+    "BFS",
+    "격자 탐색",
+    "경우의 수",
+    "오버플로 주의"
+  ],
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<int>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "maps",
+        "type": "vector<string>"
+      }
+    ]
+  }
+}

@@ -119,5 +119,5 @@ export function listSetIds(root = config.problemsDir): string[] {
     .readdirSync(root, { withFileTypes: true })
     .filter((d) => d.isDirectory() && ID_RE.test(d.name) && fs.existsSync(path.join(root, d.name, "set.json")))
     .map((d) => d.name)
-    .sort();
+    .sort((a, b) => a.localeCompare(b, "en", { numeric: true })); // mobility-2 < mobility-10
 }

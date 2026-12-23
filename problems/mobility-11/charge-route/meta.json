@@ -1,0 +1,28 @@
+{
+  "title": "충전 경유 경로",
+  "tags": [
+    "다익스트라",
+    "그래프 + 상태",
+    "오버플로 주의"
+  ],
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "long long",
+    "name": "solution",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      },
+      {
+        "name": "roads",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "chargers",
+        "type": "vector<vector<int>>"
+      }
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "title": "충전 순서",
+  "tags": [
+    "우선순위 큐",
+    "시뮬레이션",
+    "오버플로 주의"
+  ],
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<int>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "c",
+        "type": "int"
+      },
+      {
+        "name": "cars",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "maxWait",
+        "type": "int"
+      }
+    ]
+  }
+}

@@ -1,0 +1,194 @@
+{
+ "mobility-8/driver-hours": {
+  "pid": "mobility-8/driver-hours",
+  "title": "기사별 운행 시간",
+  "hidden": 24,
+  "examples": 3,
+  "stress_compared": 4000,
+  "cases_compared": 27,
+  "cover": {
+   "경계-같음": 6,
+   "경계-초과": 4,
+   "최소": 2,
+   "최대": 2,
+   "int 초과": 5,
+   "빈 결과": 5
+  }
+ },
+ "mobility-8/carpool-groups": {
+  "pid": "mobility-8/carpool-groups",
+  "title": "합승 그룹",
+  "hidden": 22,
+  "examples": 3,
+  "stress_compared": 5000,
+  "cases_compared": 24,
+  "cover": {
+   "경계-같음": 4,
+   "경계-초과": 2,
+   "최소": 2,
+   "최대": 1,
+   "int 초과": 5,
+   "빈 결과": 5
+  }
+ },
+ "mobility-8/taxi-stands": {
+  "pid": "mobility-8/taxi-stands",
+  "title": "승차장 배차",
+  "hidden": 22,
+  "examples": 3,
+  "stress_compared": 6000,
+  "cases_compared": 15,
+  "cover": {
+   "경계-같음": 4,
+   "경계-초과": 2,
+   "최소": 1,
+   "최대": 1,
+   "int 초과": 6,
+   "빈 결과": 4
+  }
+ },
+ "mobility-9/same-route": {
+  "pid": "mobility-9/same-route",
+  "title": "같은 노선 찾기",
+  "hidden": 22,
+  "examples": 3,
+  "stress_compared": 6000,
+  "cases_compared": 17,
+  "cover": {
+   "경계-같음": 4,
+   "경계-초과": 4,
+   "최소": 2,
+   "최대": 1,
+   "int 초과": 5,
+   "빈 결과": 6
+  }
+ },
+ "mobility-9/bus-timetable": {
+  "pid": "mobility-9/bus-timetable",
+  "title": "환승 시간표",
+  "hidden": 23,
+  "examples": 3,
+  "stress_compared": 5000,
+  "cases_compared": 18,
+  "cover": {
+   "경계-같음": 4,
+   "경계-초과": 3,
+   "최소": 3,
+   "최대": 1,
+   "int 초과": 3,
+   "빈 결과": 3
+  }
+ },
+ "mobility-9/travel-pass": {
+  "pid": "mobility-9/travel-pass",
+  "title": "정기권 고르기",
+  "hidden": 22,
+  "examples": 3,
+  "stress_compared": 5000,
+  "cases_compared": 15,
+  "cover": {
+   "경계-같음": 2,
+   "경계-초과": 2,
+   "최소": 2,
+   "최대": 1,
+   "int 초과": 3,
+   "빈 결과": 2
+  }
+ },
+ "mobility-10/dispatch-priority": {
+  "pid": "mobility-10/dispatch-priority",
+  "title": "배차 우선순위",
+  "hidden": 21,
+  "examples": 3,
+  "stress_compared": 6000,
+  "cases_compared": 21,
+  "cover": {
+   "경계-같음": 4,
+   "경계-초과": 1,
+   "최소": 2,
+   "최대": 1,
+   "int 초과": 4,
+   "빈 결과": 3
+  }
+ },
+ "mobility-10/shortest-ways": {
+  "pid": "mobility-10/shortest-ways",
+  "title": "가장 빠른 길의 수",
+  "hidden": 22,
+  "examples": 3,
+  "stress_compared": 4000,
+  "cases_compared": 15,
+  "cover": {
+   "경계-같음": 1,
+   "경계-초과": 3,
+   "최소": 3,
+   "최대": 2,
+   "int 초과": 4,
+   "빈 결과": 3
+  }
+ },
+ "mobility-10/car-type-segments": {
+  "pid": "mobility-10/car-type-segments",
+  "title": "차종 구간 세기",
+  "hidden": 23,
+  "examples": 3,
+  "stress_compared": 6000,
+  "cases_compared": 16,
+  "cover": {
+   "경계-같음": 3,
+   "경계-초과": 2,
+   "최소": 2,
+   "최대": 3,
+   "int 초과": 2,
+   "빈 결과": 3
+  }
+ },
+ "mobility-11/fuel-receipts": {
+  "pid": "mobility-11/fuel-receipts",
+  "title": "주유 영수증 정리",
+  "hidden": 24,
+  "examples": 3,
+  "stress_compared": 6000,
+  "cases_compared": 27,
+  "cover": {
+   "경계-같음": 4,
+   "경계-초과": 4,
+   "최소": 2,
+   "최대": 1,
+   "int 초과": 5,
+   "빈 결과": 5
+  }
+ },
+ "mobility-11/charge-route": {
+  "pid": "mobility-11/charge-route",
+  "title": "충전 경유 경로",
+  "hidden": 24,
+  "examples": 3,
+  "stress_compared": 5000,
+  "cases_compared": 19,
+  "cover": {
+   "경계-같음": 2,
+   "경계-초과": 3,
+   "최소": 3,
+   "최대": 1,
+   "int 초과": 5,
+   "빈 결과": 4
+  }
+ },
+ "mobility-11/charge-order": {
+  "pid": "mobility-11/charge-order",
+  "title": "충전 순서",
+  "hidden": 24,
+  "examples": 3,
+  "stress_compared": 6000,
+  "cases_compared": 16,
+  "cover": {
+   "경계-같음": 6,
+   "경계-초과": 3,
+   "최소": 2,
+   "최대": 2,
+   "int 초과": 5,
+   "빈 결과": 5
+  }
+ }
+}

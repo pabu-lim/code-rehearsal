@@ -1,0 +1,31 @@
+{
+  "title": "합승 그룹",
+  "tags": [
+    "유니온 파인드",
+    "오버플로 주의"
+  ],
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<long long>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "n",
+        "type": "int"
+      },
+      {
+        "name": "fares",
+        "type": "vector<int>"
+      },
+      {
+        "name": "pairs",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "k",
+        "type": "int"
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "title": "기사별 운행 시간",
+  "tags": [
+    "시간 계산",
+    "문자열 파싱",
+    "정렬",
+    "오버플로 주의"
+  ],
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<string>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "logs",
+        "type": "vector<string>"
+      },
+      {
+        "name": "limitHours",
+        "type": "int"
+      }
+    ]
+  }
+}

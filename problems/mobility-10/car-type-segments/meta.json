@@ -1,0 +1,24 @@
+{
+  "title": "차종 구간 세기",
+  "tags": [
+    "투 포인터",
+    "해시",
+    "오버플로 주의"
+  ],
+  "score": 100,
+  "timeLimitSec": 1,
+  "signature": {
+    "returnType": "long long",
+    "name": "solution",
+    "params": [
+      {
+        "name": "cars",
+        "type": "vector<int>"
+      },
+      {
+        "name": "k",
+        "type": "int"
+      }
+    ]
+  }
+}

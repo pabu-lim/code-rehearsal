@@ -1,0 +1,29 @@
+{
+  "title": "주유 영수증 정리",
+  "tags": [
+    "문자열 파싱",
+    "구현",
+    "정렬",
+    "오버플로 주의"
+  ],
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<string>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "receipts",
+        "type": "vector<string>"
+      },
+      {
+        "name": "month",
+        "type": "string"
+      },
+      {
+        "name": "budget",
+        "type": "long long"
+      }
+    ]
+  }
+}

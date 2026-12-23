@@ -1,0 +1,27 @@
+{
+  "title": "배차 우선순위",
+  "tags": [
+    "정렬",
+    "오버플로 주의"
+  ],
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "vector<int>",
+    "name": "solution",
+    "params": [
+      {
+        "name": "requests",
+        "type": "vector<vector<int>>"
+      },
+      {
+        "name": "maxDistance",
+        "type": "int"
+      },
+      {
+        "name": "m",
+        "type": "int"
+      }
+    ]
+  }
+}

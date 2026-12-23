@@ -1,0 +1,28 @@
+{
+  "title": "정기권 고르기",
+  "tags": [
+    "DP",
+    "이분 탐색",
+    "오버플로 주의"
+  ],
+  "score": 100,
+  "timeLimitSec": 10,
+  "signature": {
+    "returnType": "long long",
+    "name": "solution",
+    "params": [
+      {
+        "name": "days",
+        "type": "vector<int>"
+      },
+      {
+        "name": "single",
+        "type": "int"
+      },
+      {
+        "name": "passes",
+        "type": "vector<vector<int>>"
+      }
+    ]
+  }
+}
