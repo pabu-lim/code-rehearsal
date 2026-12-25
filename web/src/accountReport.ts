@@ -1,6 +1,7 @@
 // 계정(닉네임) 단위 코치용 종합 리포트: 끝난 시험 전체를 모아 습관·약점을 볼 수 있게 집계한다.
 import { fmtDateTime, fmtDuration, fmtScore, VERDICT_LABEL } from "./format";
-import { examTotals, pausedWithin, problemReport, type ProblemReport } from "./report";
+import { pausedWithin, processLines, viewedMs, visitFlow } from "./process";
+import { examTotals, problemReport, type ProblemReport } from "./report";
 import type { Exam, ProblemRecord, Verdict } from "./types";
 
 export interface CoachData {
@@ -20,6 +21,8 @@ interface Row {
   tags: string[];
   pct: number; // 점수 백분율
   retry?: { best: number; count: number };
+  retryExam?: Exam; // 이 문제를 다시 풀어 본 기록이 있는 '다시 풀기' 세션
+  retryRec?: ProblemRecord;
 }
 
 const clip = (s: string | undefined, n: number) => {
@@ -61,6 +64,7 @@ function rowsOf(d: CoachData): Row[] {
         tags: d.tags[`${exam.setId}/${rec.id}`] ?? [],
         pct: rec.maxScore ? (r.score / rec.maxScore) * 100 : 0,
         retry: rs.length ? { best: Math.max(...rs.map((s) => s.score ?? 0)), count: rs.length } : undefined,
+        ...(retry && rp && (rs.length || rp.runs?.length) ? { retryExam: retry, retryRec: rp } : {}),
       });
     });
   }
@@ -77,8 +81,9 @@ export function accountMarkdown(d: CoachData): string {
   L.push(`# 모의 코딩테스트 종합 리포트 — ${d.nickname || "(닉네임 없음)"}`);
   L.push("");
   L.push(
-    "> 아래는 제가 C++로 본 모의 코딩테스트(카카오모빌리티 대비) 기록 전체입니다. 점수·실패 원인·풀이 습관 지표와 문제별 최종 코드를 보고 " +
-      "① 반복되는 코드 습관(좋은 점과 고칠 점) ② 약한 알고리즘 유형과 자주 하는 실수 ③ 다음 2주 동안 무엇을 어떻게 연습하면 좋을지 구체적으로 조언해 주세요.",
+    "> 아래는 제가 C++로 본 모의 코딩테스트(카카오모빌리티 대비) 기록 전체입니다. 문제마다 '풀이 과정'에 코드 실행·제출할 때마다의 코드, 결과, 걸린 시간을 시간순으로 넣었습니다. " +
+      "점수·실패 원인·풀이 습관 지표와 함께 이 과정을 따라가며 ① 제 사고 흐름(문제를 어떻게 이해하고 접근하는지, 어디서 막히는지, 틀렸을 때 어떻게 고치는지)에서 반복되는 패턴 " +
+      "② 반복되는 코드 습관(좋은 점과 고칠 점) ③ 약한 알고리즘 유형과 자주 하는 실수 ④ 다음 2주 동안 무엇을 어떻게 연습하면 좋을지 구체적으로 조언해 주세요.",
   );
   L.push("");
   if (!exams.length) {
@@ -101,6 +106,7 @@ export function accountMarkdown(d: CoachData): string {
   }
   L.push(`- 문제 ${rows.length}개: 만점 ${solvedFull}, 부분 점수 ${rows.length - solvedFull - zero - noSubmit}, 0점 ${zero}, 제출 없음 ${noSubmit}`);
   L.push(`- 언어: C++ (g++), 메모리 제한 128MB`);
+  L.push("- 실전 모드에서는 제출 결과를 시험이 끝날 때까지 볼 수 없고, 연습 모드에서는 제출할 때마다 점수와 케이스별 통과 여부를 볼 수 있습니다.");
   if (d.failed.length) L.push(`- (클라우드에서 불러오지 못한 시험 ${d.failed.length}회는 빠져 있습니다)`);
   L.push("");
 
@@ -116,6 +122,14 @@ export function accountMarkdown(d: CoachData): string {
     );
   });
   L.push("");
+
+  const flows = exams.map((e, i) => ({ i, flow: visitFlow(e) })).filter((x) => x.flow);
+  if (flows.length) {
+    L.push("문제를 오간 순서(머문 시간):");
+    L.push("");
+    for (const { i, flow } of flows) L.push(`- 시험 #${i + 1}: ${flow}`);
+    L.push("");
+  }
 
   // ---------- 유형별 ----------
   const byTag = new Map<string, Row[]>();
@@ -219,7 +233,8 @@ export function accountMarkdown(d: CoachData): string {
     L.push("");
     if (row.tags.length) L.push(`- 유형: ${row.tags.join(", ")}`);
     const flow = rec.submissions.map((s) => (s.compile && !s.compile.ok ? "컴파일 에러" : fmtScore(s.score ?? 0)) + (s.auto ? "(자동)" : "")).join(" → ");
-    L.push(`- 걸린 시간 ${r.elapsedMs === null ? "-" : fmtDuration(r.elapsedMs)}, 코드 실행 ${rec.runCount}회, 제출 ${rec.submissions.length}회${flow ? ` (점수 흐름: ${flow})` : ""}`);
+    const viewed = viewedMs(exam, rec.id);
+    L.push(`- 걸린 시간 ${r.elapsedMs === null ? "-" : fmtDuration(r.elapsedMs)}${viewed !== null ? ` (화면에 띄워 둔 시간 ${fmtDuration(viewed)})` : ""}, 코드 실행 ${rec.runCount}회, 제출 ${rec.submissions.length}회${flow ? ` (점수 흐름: ${flow})` : ""}`);
     if (r.final?.compile && !r.final.compile.ok) {
       L.push(`- 최종 제출 컴파일 에러: \`${clip(r.final.compile.message, 300)}\``);
     } else if (r.failed.length) {
@@ -246,10 +261,8 @@ export function accountMarkdown(d: CoachData): string {
       );
     }
     L.push("");
-    L.push("최종 코드:");
-    L.push("```cpp");
-    L.push((r.final?.code ?? rec.code).trimEnd());
-    L.push("```");
+    L.push(...processLines(exam, rec, "####"));
+    if (row.retryExam && row.retryRec) L.push("", ...processLines(row.retryExam, row.retryRec, "####"));
   }
   return L.join("\n") + "\n";
 }

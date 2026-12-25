@@ -7,6 +7,7 @@ import type { Exam } from "../types";
 
 export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
   const [exam, setExam] = useState<Exam | null>(null);
+  const [retryExam, setRetryExam] = useState<Exam | null>(null); // '다시 풀기' 기록 (코치용 복사에 함께 넣음)
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -23,7 +24,14 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
   };
 
   useEffect(() => {
-    api.exam(id).then(setExam, (e) => setError((e as Error).message));
+    // 다시 풀기 기록까지 받은 뒤에 보여 줘야 복사할 때 빠지지 않는다
+    Promise.all([api.exam(id), api.retryOf(id).catch(() => null)]).then(
+      ([e, r]) => {
+        setRetryExam(r);
+        setExam(e);
+      },
+      (e) => setError((e as Error).message),
+    );
   }, [id]);
 
   if (error)
@@ -48,7 +56,7 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
 
   const t = examTotals(exam);
   const copy = async () => {
-    const md = toMarkdown(exam);
+    const md = toMarkdown(exam, retryExam);
     try {
       await navigator.clipboard.writeText(md);
     } catch {
@@ -78,7 +86,7 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
         <button className="btn primary" onClick={copy}>
           {copied ? "복사했습니다 ✓" : "코치용 복사"}
         </button>
-        <button className="btn" onClick={() => downloadMarkdown(exam)}>
+        <button className="btn" onClick={() => downloadMarkdown(exam, retryExam)}>
           마크다운 다운로드
         </button>
       </header>
@@ -162,6 +170,12 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
                       </>
                     )}
                     {s.auto && <span className="tag">종료 시 자동 제출</span>}
+                    {s.code !== undefined && (
+                      <details>
+                        <summary>제출한 코드</summary>
+                        <pre className="mono box">{s.code}</pre>
+                      </details>
+                    )}
                   </li>
                 ))}
               </ul>

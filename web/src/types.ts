@@ -77,6 +77,22 @@ export interface Submission {
   cases?: CaseResult[];
 }
 
+export interface RunCase {
+  custom: boolean;
+  verdict: Verdict;
+  timeMs: number | null;
+  input?: string;
+  expected?: string;
+  actual?: string;
+  detail?: string;
+}
+export interface RunRecord {
+  at: number;
+  code: string;
+  compile: { ok: boolean; message: string };
+  cases: RunCase[];
+}
+
 export interface ProblemRecord {
   id: string;
   title: string;
@@ -89,6 +105,7 @@ export interface ProblemRecord {
   runCount: number;
   lastRunWarnings?: string;
   submissions: Submission[];
+  runs?: RunRecord[]; // 코드 실행 기록 (시험이 끝난 뒤에만 온다)
 }
 
 export interface Exam {
@@ -106,6 +123,7 @@ export interface Exam {
   paused: boolean; // 일시정지 중인지
   pausedMs: number; // 일시정지한 시간의 합
   pauses?: { start: number; end: number | null }[];
+  visits?: { at: number; pid: string }[]; // 문제를 옮겨 다닌 순서
   problems: ProblemRecord[];
   retryOf?: string; // '다시 풀기' 세션이면 원래 시험 id
 }

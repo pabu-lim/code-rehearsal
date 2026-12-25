@@ -12,6 +12,7 @@ import {
   deleteExam,
   examSummary,
   expireIfNeeded,
+  findRetry,
   finishExam,
   HttpError,
   listExams,
@@ -331,6 +332,10 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       }
       if (local) deleteExam(id);
       return send(res, 200, { ok: true });
+    }
+    if (m === "GET" && parts.length === 3 && parts[2] === "retry") {
+      const r = findRetry(id);
+      return send(res, 200, r ? publicExam(r) : null);
     }
     if (m === "POST" && parts[2] === "retry") {
       return send(res, 200, publicExam(createRetry(await loadExamAnywhere(id))));

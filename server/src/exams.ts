@@ -25,6 +25,22 @@ export interface Submission {
   score: number;
   cases: SubmissionCase[];
 }
+/** 코드 실행 한 번의 기록 (코치용 '풀이 과정'에 쓴다) */
+export interface RunCase {
+  custom: boolean; // 내가 추가한 테스트 케이스인지
+  verdict: CaseResult["verdict"];
+  timeMs: number | null;
+  input?: string; // 추가한 케이스만 (입출력 예는 지문에 있음)
+  expected?: string; // 추가한 케이스이거나 실패한 경우만
+  actual?: string;
+  detail?: string;
+}
+export interface RunRecord {
+  at: number;
+  code: string;
+  compile: { ok: boolean; message: string };
+  cases: RunCase[];
+}
 export interface ProblemRecord {
   id: string;
   title: string;
@@ -37,6 +53,7 @@ export interface ProblemRecord {
   runCount: number;
   lastRunWarnings: string;
   submissions: Submission[];
+  runs?: RunRecord[]; // 코드 실행할 때마다의 코드와 결과 (이 기능을 넣기 전 기록에는 없음)
 }
 export interface Exam {
   id: string;
@@ -50,6 +67,7 @@ export interface Exam {
   endReason: "manual" | "timeout" | null;
   problems: ProblemRecord[];
   pauses?: { start: number; end: number | null }[]; // 일시정지 구간 (end가 null이면 일시정지 중)
+  visits?: { at: number; pid: string }[]; // 문제를 옮겨 다닌 순서 (같은 문제를 연달아 연 것은 한 번)
   owner?: string; // 시험을 본 닉네임
   retryOf?: string; // '다시 풀기' 세션이면 원래 시험 id (시간 제한 없음, 기록 목록·진행 중 시험에 포함하지 않음)
   syncedTo?: string; // 클라우드에 올린 닉네임 (올렸으면)
@@ -200,10 +218,18 @@ export function resumeExam(id: string): Exam {
 export function markOpened(id: string, pid: string): Exam {
   const e = loadExam(id);
   const r = rec(e, pid);
-  if (e.endedAt === null && r.firstOpenedAt === null) {
-    r.firstOpenedAt = Date.now();
-    save(e);
+  if (e.endedAt !== null) return e;
+  const now = Date.now();
+  let changed = false;
+  if (r.firstOpenedAt === null) {
+    r.firstOpenedAt = now;
+    changed = true;
   }
+  if (e.visits?.at(-1)?.pid !== pid) {
+    e.visits = [...(e.visits ?? []), { at: now, pid }];
+    changed = true;
+  }
+  if (changed) save(e);
   return e;
 }
 
@@ -270,6 +296,25 @@ export async function runInExam(id: string, pid: string, code: string, custom: C
   pr.code = code;
   pr.codeSavedAt = Date.now();
   pr.lastRunWarnings = r.compile.warnings;
+  const short = (x: string | undefined, n = 500) => (x === undefined ? undefined : x.length > n ? `${x.slice(0, n)} …(전체 ${x.length.toLocaleString()}자 중 일부)` : x);
+  (pr.runs ??= []).push({
+    at: pr.codeSavedAt,
+    code,
+    compile: { ok: r.compile.ok, message: short(r.compile.message, 2000) ?? "" },
+    cases: r.results.map((c, i) => {
+      const custom = i >= p.examples.length;
+      const show = custom || c.verdict !== "pass";
+      return {
+        custom,
+        verdict: c.verdict,
+        timeMs: c.timeMs,
+        input: custom && cases[i].input.k === "arr" ? short(cases[i].input.v.map(display).join(", ")) : undefined,
+        expected: show ? short(c.expected) : undefined,
+        actual: show ? short(c.actual) : undefined,
+        detail: c.verdict === "pass" ? undefined : short(c.detail),
+      };
+    }),
+  });
   save(e2);
   return {
     // 경고는 시험 중 숨김 (다시 풀기에서는 보여 줌)
@@ -402,6 +447,16 @@ export function deleteExam(id: string) {
 // ---------- 다시 풀기 ----------
 const retryId = (id: string) => `${id}-retry`;
 
+/** 이 시험의 '다시 풀기' 세션 (이 PC에 없으면 null) */
+export function findRetry(id: string): Exam | null {
+  try {
+    return loadExam(retryId(id));
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 404) return null;
+    throw err;
+  }
+}
+
 /** 끝난 시험을 최종 코드에서 시간 제한 없이 다시 풀기. 이미 있으면 이어서 */
 export function createRetry(orig: Exam): Exam {
   if (orig.endedAt === null) throw new HttpError(409, "시험이 끝난 뒤에 다시 풀 수 있습니다");
@@ -455,6 +510,7 @@ export function publicExam(e: Exam) {
     problems: e.problems.map((p) => ({
       ...p,
       lastRunWarnings: done ? p.lastRunWarnings : undefined,
+      runs: done ? p.runs : undefined,
       submissions: p.submissions.map((s) => {
         if (done) return s;
         if (e.mode === "real") return { at: s.at, auto: s.auto };

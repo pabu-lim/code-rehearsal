@@ -1,5 +1,6 @@
 // 리포트 계산과 코치용 마크다운
 import { fmtDateTime, fmtDuration, fmtMs, fmtScore, fmtTime, VERDICT_LABEL } from "./format";
+import { pausedWithin, processLines, viewedMs, visitFlow } from "./process";
 import type { CaseResult, Exam, ProblemRecord, Submission } from "./types";
 
 export interface ProblemReport {
@@ -9,15 +10,6 @@ export interface ProblemReport {
   elapsedMs: number | null; // 처음 연 시각 → 마지막 제출
   failed: { n: number; c: CaseResult }[]; // n: 테스트 번호(1부터)
   warnings: string;
-}
-
-/** [a, b] 구간 안에서 일시정지했던 시간 */
-export function pausedWithin(e: Exam, a: number, b: number): number {
-  return (e.pauses ?? []).reduce((sum, p) => {
-    const s = Math.max(a, p.start);
-    const t = Math.min(b, p.end ?? b);
-    return sum + Math.max(0, t - s);
-  }, 0);
 }
 
 export function pauseSummary(e: Exam): string {
@@ -54,10 +46,16 @@ const clip = (s: string | undefined, n = 300) => {
   return s.length > n ? `${s.slice(0, n)} …(${s.length - n}자 생략)` : s;
 };
 
-export function toMarkdown(e: Exam): string {
+/** 코치용 마크다운. retry: 이 시험의 '다시 풀기' 세션 (있으면 그 과정도 넣는다) */
+export function toMarkdown(e: Exam, retry: Exam | null = null): string {
   const t = examTotals(e);
   const L: string[] = [];
   L.push(`# 모의 코딩테스트 리포트 — ${e.setName}`);
+  L.push("");
+  L.push(
+    "> 아래는 제가 C++로 본 모의 코딩테스트 기록입니다. 문제마다 '풀이 과정'에 코드 실행·제출할 때마다의 코드, 결과, 걸린 시간을 시간순으로 넣었습니다. " +
+      "이 과정을 따라가며 ① 제가 문제를 어떻게 이해하고 접근했는지 ② 어디서 막히거나 잘못 짚었고 그때 무엇을 확인했어야 하는지 ③ 고치는 방식(디버깅 습관)과 시간 배분에서 바꿀 점을 조언해 주세요.",
+  );
   L.push("");
   L.push(`- 모드: ${e.mode === "real" ? "실전" : "연습"}`);
   L.push(
@@ -65,6 +63,12 @@ export function toMarkdown(e: Exam): string {
   );
   L.push(`- 총점: **${fmtScore(t.score)} / ${fmtScore(t.max)}**`);
   L.push(`- 언어: C++ (g++ ${e.flags})`);
+  if (visitFlow(e)) L.push(`- 문제를 오간 순서(머문 시간): ${visitFlow(e)}`);
+  L.push(
+    e.mode === "real"
+      ? "- 실전 모드라 제출 결과(점수·통과 수)는 시험이 끝날 때까지 볼 수 없었습니다. 코드 실행 결과(입출력 예·추가한 테스트)만 보면서 풀었습니다."
+      : "- 연습 모드라 제출할 때마다 점수와 케이스별 통과 여부를 봤습니다. 숨은 케이스의 입력·기댓값은 시험이 끝날 때까지 볼 수 없었습니다.",
+  );
   L.push("");
   L.push("| 문제 | 점수 | 걸린 시간 | 코드 실행 | 제출 |");
   L.push("|---|---|---|---|---|");
@@ -81,14 +85,9 @@ export function toMarkdown(e: Exam): string {
     L.push("");
     L.push(`- 처음 연 시각: ${p.firstOpenedAt ? fmtTime(p.firstOpenedAt) : "열지 않음"}`);
     L.push(`- 걸린 시간(처음 연 시각 → 마지막 제출): ${r.elapsedMs === null ? "-" : fmtDuration(r.elapsedMs)}`);
+    const viewed = viewedMs(e, p.id);
+    if (viewed !== null) L.push(`- 이 문제를 화면에 띄워 둔 시간: ${fmtDuration(viewed)}`);
     L.push(`- 코드 실행 ${p.runCount}회, 제출 ${p.submissions.length}회`);
-    if (p.submissions.length) {
-      L.push("- 제출 기록:");
-      for (const s of p.submissions) {
-        const res = s.compile && !s.compile.ok ? "컴파일 에러" : `${fmtScore(s.score ?? 0)}점 (${s.passed}/${s.total} 통과)`;
-        L.push(`  - ${fmtTime(s.at)} ${res}${s.auto ? " — 종료 시 자동 제출" : ""}`);
-      }
-    }
     L.push("");
     L.push("### 문제 지문");
     L.push("");
@@ -100,13 +99,15 @@ export function toMarkdown(e: Exam): string {
         .join("\n"),
     );
     L.push("");
+    L.push(...processLines(e, p, "###"));
+    L.push("");
     if (r.final?.compile && !r.final.compile.ok) {
       L.push("### 최종 제출: 컴파일 에러");
       L.push("```");
       L.push(clip(r.final.compile.message, 3000));
       L.push("```");
     } else if (r.final) {
-      L.push(`### 실패한 케이스 (${r.failed.length}개)`);
+      L.push(`### 최종 제출에서 실패한 숨은 케이스 (${r.failed.length}개)`);
       if (!r.failed.length) L.push("", "없음 — 모든 숨은 케이스 통과");
       for (const { n, c } of r.failed) {
         L.push("");
@@ -129,17 +130,14 @@ export function toMarkdown(e: Exam): string {
     } else {
       L.push("", "없음");
     }
-    L.push("");
-    L.push("### 최종 코드");
-    L.push("```cpp");
-    L.push((r.final?.code ?? p.code).trimEnd());
-    L.push("```");
+    const rp = retry?.problems.find((x) => x.id === p.id);
+    if (retry && rp && (rp.submissions.length || rp.runs?.length)) L.push("", ...processLines(retry, rp, "###"));
   });
   return L.join("\n") + "\n";
 }
 
-export function downloadMarkdown(e: Exam) {
-  const blob = new Blob([toMarkdown(e)], { type: "text/markdown;charset=utf-8" });
+export function downloadMarkdown(e: Exam, retry: Exam | null = null) {
+  const blob = new Blob([toMarkdown(e, retry)], { type: "text/markdown;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `report-${e.setId}-${e.id}.md`;

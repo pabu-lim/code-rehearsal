@@ -66,6 +66,8 @@ export const api = {
   remove: (id: string) => call("DELETE", `/api/exams/${id}`),
   pause: (id: string) => call<Exam>("POST", `/api/exams/${id}/pause`),
   retry: (id: string) => call<Exam>("POST", `/api/exams/${id}/retry`),
+  /** 이미 있는 '다시 풀기' 세션 (없으면 null, 새로 만들지 않음) */
+  retryOf: (id: string) => call<Exam | null>("GET", `/api/exams/${encodeURIComponent(id)}/retry`),
   coach: () => call<CoachData>("GET", "/api/exams/coach"),
   resume: (id: string) => call<Exam>("POST", `/api/exams/${id}/resume`),
 };

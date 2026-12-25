@@ -109,6 +109,8 @@ function pack(e: Exam): Buffer {
   buf = attempt(slim);
   if (buf.length <= MAX_BYTES) return buf;
   for (const p of slim.problems) for (const s of p.submissions) for (const c of s.cases) if (c.input.length > 2000) c.input = c.input.slice(0, 2000) + " …(생략)";
+  // 코드(제출·실행 기록의 code)는 끝까지 남기고, 실행 기록의 입출력 값만 덜어낸다
+  for (const p of slim.problems) for (const r of p.runs ?? []) for (const c of r.cases) c.input = c.expected = c.actual = undefined;
   return attempt(slim);
 }
 
