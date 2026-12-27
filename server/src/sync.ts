@@ -1,11 +1,13 @@
 // 시험 기록 클라우드 동기화 (Firebase Cloud Firestore, REST API).
 // 닉네임별로 users/{닉네임}/exams/{시험id} 문서 하나에 시험 기록 전체(gzip 압축)를 저장한다.
+// 진행 중인 시험도 같은 자리에 endedAt: null로 저장한다 (언제 올리고 누가 이어받는지는 live.ts).
 // 설정: 저장소 루트의 sync.config.json  {"projectId": "..."}  (없으면 동기화 꺼짐)
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { config, ROOT } from "./config.ts";
 import type { Exam } from "./exams.ts";
+import { deviceId } from "./liveState.ts";
 
 interface SyncConfig {
   projectId: string;
@@ -53,13 +55,24 @@ function base(c: SyncConfig): string {
 }
 
 class SyncError extends Error {}
+/** 다른 기기가 먼저 바꿔서 조건부 저장이 거절됨 */
+export class ConflictError extends SyncError {}
+
+// 클라우드 시각 - 이 PC 시각 (ms). 기기마다 시계가 달라도 남은 시간이 맞도록 이어받을 때 쓴다.
+let skew = 0;
+export const clockSkew = () => skew;
+function noteServerTime(iso: string | undefined, t0: number, t1: number) {
+  const t = Date.parse(iso ?? "");
+  if (Number.isFinite(t)) skew = Math.round(t - (t0 + t1) / 2);
+}
 
 async function fsCall(method: string, docPath: string, query: [string, string][] = [], body?: unknown) {
   const c = syncConfig();
   if (!c) throw new SyncError("동기화 설정 없음");
   const q = new URLSearchParams(query);
   if (c.apiKey) q.set("key", c.apiKey);
-  const url = `${base(c)}/${docPath}${q.size ? `?${q}` : ""}`;
+  const commit = docPath === ":commit";
+  const url = `${base(c)}${commit ? "" : "/"}${docPath}${q.size ? `?${q}` : ""}`;
   let res: Response;
   try {
     res = await fetch(url, {
@@ -71,10 +84,12 @@ async function fsCall(method: string, docPath: string, query: [string, string][]
   } catch (e) {
     throw new SyncError(`클라우드에 연결할 수 없습니다 (${(e as Error).message})`);
   }
-  if (res.status === 404 && method !== "PATCH") return null;
+  if (res.status === 404 && !commit) return null;
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
-    const msg = (data.error as { message?: string } | undefined)?.message ?? `HTTP ${res.status}`;
+    const err = data.error as { message?: string; status?: string } | undefined;
+    const msg = err?.message ?? `HTTP ${res.status}`;
+    if (commit && ["FAILED_PRECONDITION", "ALREADY_EXISTS", "NOT_FOUND"].includes(err?.status ?? "")) throw new ConflictError(msg);
     throw new SyncError(`클라우드 오류: ${msg}`);
   }
   return data;
@@ -118,7 +133,12 @@ function scoreOf(e: Exam) {
   return e.problems.reduce((a, p) => a + (p.submissions.at(-1)?.score ?? 0), 0);
 }
 
-export async function pushExam(nick: string, e: Exam) {
+/**
+ * 시험 하나를 저장하고 문서의 새 수정 시각을 돌려준다.
+ * cond를 주면 클라우드 문서가 그 상태일 때만 저장한다 (아니면 ConflictError).
+ */
+export async function pushExam(nick: string, exam: Exam, cond?: { updateTime: string } | { exists: false }): Promise<string> {
+  const e: Exam = { ...exam, device: deviceId(), clock: skew };
   const fields: Record<string, FsValue> = {
     schema: int(1),
     setId: str(e.setId),
@@ -132,8 +152,14 @@ export async function pushExam(nick: string, e: Exam) {
     updatedAt: int(Date.now()),
     data: { bytesValue: pack(e).toString("base64") },
   };
-  await fsCall("PATCH", docPath(nick, e.id), [], { fields });
+  const name = `projects/${syncConfig()?.projectId}/databases/(default)/documents/users/${nick}/exams/${e.id}`;
+  const t0 = Date.now();
+  const d = (await fsCall("POST", ":commit", [], {
+    writes: [{ update: { name, fields }, ...(cond ? { currentDocument: cond } : {}) }],
+  })) as { writeResults?: { updateTime?: string }[]; commitTime?: string };
+  noteServerTime(d.commitTime, t0, Date.now());
   ok();
+  return d.writeResults?.[0]?.updateTime ?? d.commitTime ?? "";
 }
 
 export interface RemoteSummary {
@@ -180,12 +206,38 @@ export async function listRemote(nick: string): Promise<RemoteSummary[]> {
   return out;
 }
 
-export async function getRemote(nick: string, id: string): Promise<Exam | null> {
-  const d = (await fsCall("GET", docPath(nick, id))) as { fields?: Record<string, FsValue> } | null;
+export interface RemoteDoc {
+  exam: Exam;
+  updateTime: string;
+}
+
+export async function getRemote(nick: string, id: string): Promise<RemoteDoc | null> {
+  const d = (await fsCall("GET", docPath(nick, id))) as { fields?: Record<string, FsValue>; updateTime?: string } | null;
   ok();
   const b = d?.fields?.data?.bytesValue;
   if (!b) return null;
-  return JSON.parse(zlib.gunzipSync(Buffer.from(b, "base64")).toString("utf8")) as Exam;
+  const exam = JSON.parse(zlib.gunzipSync(Buffer.from(b, "base64"), { maxOutputLength: 64 * 1024 * 1024 }).toString("utf8")) as Exam;
+  // 이 PC에 파일로 저장할 값이므로 문서 이름과 같은 시험인지 확인한다
+  if (exam?.id !== id || !Array.isArray(exam.problems)) throw new SyncError("클라우드의 시험 기록 형식이 잘못되었습니다");
+  return { exam, updateTime: d?.updateTime ?? "" };
+}
+
+/** 이 닉네임의 진행 중인 시험 (id와 수정 시각만) */
+export async function listLive(nick: string): Promise<{ id: string; updateTime: string }[]> {
+  const t0 = Date.now();
+  const rows = (await fsCall("POST", `users/${encodeURIComponent(nick)}:runQuery`, [], {
+    structuredQuery: {
+      from: [{ collectionId: "exams" }],
+      where: { unaryFilter: { field: { fieldPath: "endedAt" }, op: "IS_NULL" } },
+      select: { fields: [{ fieldPath: "updatedAt" }] },
+      limit: 20,
+    },
+  })) as unknown as { document?: { name: string; updateTime: string }; readTime?: string }[] | null;
+  noteServerTime(rows?.find((r) => r.readTime)?.readTime, t0, Date.now());
+  ok();
+  return (rows ?? []).flatMap((r) =>
+    r.document ? [{ id: decodeURIComponent(r.document.name.split("/").pop() ?? ""), updateTime: r.document.updateTime }] : [],
+  );
 }
 
 export async function deleteRemote(nick: string, id: string) {

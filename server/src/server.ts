@@ -11,7 +11,6 @@ import {
   createRetry,
   deleteExam,
   examSummary,
-  expireIfNeeded,
   findRetry,
   finishExam,
   HttpError,
@@ -24,12 +23,15 @@ import {
   runInExam,
   save,
   saveCode,
+  saveCustom,
   submit,
   type Mode,
 } from "./exams.ts";
 import { starterCode } from "./judge/codegen.ts";
 import { BusyError, ensurePch, FlagError, initEngine, parseFlags } from "./judge/engine.ts";
 import { display, stringify } from "./judge/json.ts";
+import { check, dropTakenCopies, flush, hurry, liveStatus, pushEnded, resolveActive, startLive, syncOn, takeover } from "./live.ts";
+import { clearMeta, isTaken } from "./liveState.ts";
 import { listSetIds, loadSet } from "./problems.ts";
 import {
   deleteRemote,
@@ -37,7 +39,6 @@ import {
   getRemote,
   listRemote,
   NICK_RE,
-  pushExam,
   setNickname,
   status as syncStatus,
   syncConfig,
@@ -67,28 +68,21 @@ function runboxStatus(): "ok" | "outdated" | "missing" {
 }
 const RUNBOX = runboxStatus();
 
-/** 응답을 보낸 뒤 프로세스를 끝낸다. 75 = start.sh가 git pull 후 다시 켬 */
+/** 응답을 보내고 진행 중인 시험을 클라우드에 저장한 뒤 프로세스를 끝낸다. 75 = start.sh가 git pull 후 다시 켬 */
 const EXIT_RESTART = 75;
-function exitSoon(code: number) {
-  setTimeout(() => process.exit(code), 300);
+let server: http.Server | null = null;
+function exitSoon(code: number, delayMs = 300) {
+  setTimeout(() => {
+    // 저장하는 동안 화면이 '다시 켜졌다'고 착각하지 않도록 새 요청부터 막는다
+    server?.close();
+    server?.closeAllConnections();
+    void flush(3000).finally(() => process.exit(code));
+  }, delayMs);
 }
 
 // ---------- 기록 동기화 ----------
-const syncOn = () => syncConfig() !== null && getNickname() !== "";
-
-/** 끝난 시험 중 아직 이 닉네임으로 올리지 않은 것을 올린다 */
-async function pushPending(nick: string, exams: Exam[]) {
-  for (const e of exams) {
-    if (e.endedAt === null || e.syncedTo === nick) continue;
-    await pushExam(nick, e);
-    e.owner = e.owner ?? nick;
-    e.syncedTo = nick;
-    save(e);
-  }
-}
-
 async function history() {
-  await expireIfNeeded(activeExam());
+  const { exam: active } = await resolveActive();
   const nick = getNickname();
   const local = listExams().filter((e) => !e.retryOf && (!e.owner || !nick || e.owner === nick));
   const items = new Map<string, ReturnType<typeof examSummary> & { where: "local" | "cloud" | "both" }>();
@@ -96,8 +90,8 @@ async function history() {
   let syncError = "";
   if (syncOn()) {
     try {
-      await pushPending(nick, local);
-      const remote = await listRemote(nick);
+      for (const e of local) if (e.endedAt !== null && e.syncedTo !== nick) await pushEnded(e.id);
+      const remote = (await listRemote(nick)).filter((r) => r.endedAt !== null); // 진행 중인 시험은 active로 따로
       const remoteIds = new Set(remote.map((r) => r.id));
       // 클라우드에 올린 적이 있는데 사라진 기록 = 다른 PC에서 삭제함 → 이 PC 사본도 삭제
       for (const e of local) {
@@ -114,7 +108,7 @@ async function history() {
       syncError = syncErrorMessage(err);
     }
   }
-  return { items: [...items.values()].sort((a, b) => b.startedAt - a.startedAt), syncError };
+  return { items: [...items.values()].sort((a, b) => b.startedAt - a.startedAt), syncError, active: active && publicExam(active) };
 }
 
 async function loadExamAnywhere(id: string): Promise<Exam> {
@@ -122,9 +116,13 @@ async function loadExamAnywhere(id: string): Promise<Exam> {
     return loadExam(id);
   } catch (err) {
     if (!(err instanceof HttpError) || err.status !== 404 || !syncOn()) throw err;
-    let remote: Exam | null;
+    let remote: Exam | undefined;
     try {
-      remote = await getRemote(getNickname(), id);
+      remote = (await getRemote(getNickname(), id))?.exam;
+      if (remote && remote.endedAt === null) {
+        await check(); // 다른 기기에서 진행 중인 시험은 잠긴 사본으로 받는다
+        return loadExam(id);
+      }
     } catch (e) {
       throw new HttpError(502, syncErrorMessage(e));
     }
@@ -169,10 +167,7 @@ async function coachData() {
 }
 
 function pushInBackground(e: Exam) {
-  if (!syncOn()) return;
-  const nick = getNickname();
-  if (e.owner && e.owner !== nick) return;
-  void pushPending(nick, [e]).catch(syncErrorMessage);
+  void pushEnded(e.id).catch(syncErrorMessage);
 }
 
 const ALLOWED_HOSTS = new Set([`localhost:${config.port}`, `127.0.0.1:${config.port}`]);
@@ -279,7 +274,9 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
     if (m === "POST") {
       const nick = str(body.nickname, "nickname").trim();
       if (!NICK_RE.test(nick)) throw new HttpError(400, "닉네임은 2~30자의 한글·영문·숫자·-·_ 만 쓸 수 있습니다");
-      if (activeExam()) throw new HttpError(409, "진행 중인 시험이 끝난 뒤 바꿀 수 있습니다");
+      const cur = activeExam();
+      if (cur && !isTaken(cur.id)) throw new HttpError(409, "진행 중인 시험이 끝난 뒤 바꿀 수 있습니다");
+      if (nick !== getNickname()) dropTakenCopies();
       setNickname(nick);
     }
     return send(res, 200, {
@@ -295,8 +292,9 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       return send(res, 200, await coachData());
     }
     if (m === "GET" && parts[1] === "active") {
-      const e = await expireIfNeeded(activeExam());
-      return send(res, 200, e && e.endedAt === null ? publicExam(e) : null);
+      // quick: 이 PC 기록만 바로 (첫 화면을 빨리 그리기 위해. 클라우드와 맞춘 결과는 /api/exams가 함께 준다)
+      const e = url.searchParams.has("quick") ? activeExam() : (await resolveActive()).exam;
+      return send(res, 200, e && publicExam(e));
     }
     if (m === "POST" && parts.length === 1) {
       const mode = body.mode === "practice" ? "practice" : ("real" as Mode);
@@ -306,14 +304,22 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       const dur = typeof body.durationMin === "number" && body.durationMin > 0 ? body.durationMin : undefined;
       const nick = getNickname();
       if (!nick) throw new HttpError(400, "먼저 닉네임을 정하세요");
+      const { exam: cur, cloudOk } = await resolveActive();
+      // 클라우드에 연결되지 않을 때는 다른 기기의 시험 때문에 막지 않는다
+      if (cur && isTaken(cur.id) && cloudOk)
+        throw new HttpError(409, "다른 기기에서 진행 중인 시험이 있습니다. 첫 화면에서 이어서 풀거나 종료한 뒤 시작하세요.");
       return send(res, 200, publicExam(createExam(str(body.setId, "setId"), mode, flags, dur, nick)));
     }
     const id = parts[1];
     if (!id) throw new HttpError(404, "없는 경로");
     if (m === "GET" && parts.length === 2) {
-      const e = await expireIfNeeded(await loadExamAnywhere(id));
-      if (e!.endedAt !== null) pushInBackground(e!);
-      return send(res, 200, publicExam(e!));
+      let e = await loadExamAnywhere(id);
+      if (e.endedAt === null && !e.retryOf) {
+        await resolveActive(); // 시간이 지났으면 종료, 다른 기기에서 끝났으면 받아 온다
+        e = await loadExamAnywhere(id);
+      }
+      if (e.endedAt !== null) pushInBackground(e);
+      return send(res, 200, publicExam(e));
     }
     if (m === "DELETE" && parts.length === 2) {
       let local: Exam | null = null;
@@ -323,6 +329,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
         local = null;
       }
       if (local && local.endedAt === null) throw new HttpError(409, "진행 중인 시험은 삭제할 수 없습니다");
+      clearMeta(id);
       if (syncOn() && (!local || !local.owner || local.owner === getNickname())) {
         try {
           await deleteRemote(getNickname(), id);
@@ -331,6 +338,23 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
         }
       }
       if (local) deleteExam(id);
+      return send(res, 200, { ok: true });
+    }
+    if (m === "GET" && parts[2] === "live") {
+      return send(res, 200, await liveStatus(id));
+    }
+    if (m === "POST" && parts[2] === "takeover") {
+      const e = await takeover(id);
+      return send(res, 200, publicExam(e));
+    }
+    if (m === "POST" && parts[2] === "cases") {
+      const cases = body.cases as { input: string[]; output: string }[];
+      const ok =
+        Array.isArray(cases) &&
+        cases.length <= 30 &&
+        cases.every((c) => Array.isArray(c?.input) && c.input.every((x) => typeof x === "string") && typeof c.output === "string");
+      if (!ok || JSON.stringify(cases).length > 300_000) throw new HttpError(400, "추가 테스트 케이스가 너무 많거나 형식이 잘못되었습니다");
+      saveCustom(id, str(body.problemId, "problemId"), cases);
       return send(res, 200, { ok: true });
     }
     if (m === "GET" && parts.length === 3 && parts[2] === "retry") {
@@ -349,6 +373,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
     }
     if (m === "POST" && parts[2] === "code") {
       saveCode(id, str(body.problemId, "problemId"), str(body.code, "code"), Number(body.at) || Date.now());
+      if (body.leaving === true) hurry(id);
       return send(res, 200, { ok: true });
     }
     if (m === "POST" && parts[2] === "run") {
@@ -361,6 +386,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
     }
     if (m === "POST" && parts[2] === "finish") {
       const codes = (body.codes && typeof body.codes === "object" ? body.codes : {}) as Record<string, string>;
+      await check(); // 다른 기기가 이어받아 풀고 있는 시험을 여기서 끝내지 않도록
       const e = await finishExam(id, codes, body.reason === "timeout" ? "timeout" : "manual");
       pushInBackground(e);
       return send(res, 200, publicExam(e));
@@ -431,7 +457,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }
     }
   }, 0);
-  createServer().listen(config.port, config.host, () => {
+  void startLive();
+  // 창을 닫거나 Ctrl+C로 끌 때도 진행 중인 시험을 저장하고 끝낸다
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(sig, () => exitSoon(0, 0));
+  server = createServer();
+  server.listen(config.port, config.host, () => {
     console.log(`코드 리허설 채점기 실행 중: http://localhost:${config.port}`);
     console.log(`  문제 폴더: ${config.problemsDir}`);
     console.log(`  기록 폴더: ${config.dataDir}`);

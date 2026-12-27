@@ -64,6 +64,8 @@ export function toMarkdown(e: Exam, retry: Exam | null = null): string {
   L.push(`- 총점: **${fmtScore(t.score)} / ${fmtScore(t.max)}**`);
   L.push(`- 언어: C++ (g++ ${e.flags})`);
   if (visitFlow(e)) L.push(`- 문제를 오간 순서(머문 시간): ${visitFlow(e)}`);
+  if (e.handoffs?.length)
+    L.push(`- 다른 기기로 옮겨 이어서 풂: ${e.handoffs.map((h) => `시험 시작 후 ${fmtDuration(h - e.startedAt - pausedWithin(e, e.startedAt, h))}`).join(", ")}`);
   L.push(
     e.mode === "real"
       ? "- 실전 모드라 제출 결과(점수·통과 수)는 시험이 끝날 때까지 볼 수 없었습니다. 코드 실행 결과(입출력 예·추가한 테스트)만 보면서 풀었습니다."

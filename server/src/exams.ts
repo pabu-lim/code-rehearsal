@@ -7,6 +7,7 @@ import { starterCode } from "./judge/codegen.ts";
 import { judge, type CaseResult, type CompileResult } from "./judge/engine.ts";
 import { display, parseJson } from "./judge/json.ts";
 import { checkValue } from "./judge/types.ts";
+import { getMeta, isTaken } from "./liveState.ts";
 import { loadSet, type Problem, type ProblemSet } from "./problems.ts";
 
 export type Mode = "real" | "practice";
@@ -54,6 +55,7 @@ export interface ProblemRecord {
   lastRunWarnings: string;
   submissions: Submission[];
   runs?: RunRecord[]; // 코드 실행할 때마다의 코드와 결과 (이 기능을 넣기 전 기록에는 없음)
+  custom?: CustomCase[]; // 추가한 테스트 케이스 (다른 기기에서 이어서 풀 때도 쓰도록)
 }
 export interface Exam {
   id: string;
@@ -71,7 +73,13 @@ export interface Exam {
   owner?: string; // 시험을 본 닉네임
   retryOf?: string; // '다시 풀기' 세션이면 원래 시험 id (시간 제한 없음, 기록 목록·진행 중 시험에 포함하지 않음)
   syncedTo?: string; // 클라우드에 올린 닉네임 (올렸으면)
+  device?: string; // 클라우드에 마지막으로 올린 기기 (임의의 id)
+  clock?: number; // 그 기기의 시계 차이 (클라우드 시각 - 기기 시각, ms)
+  handoffs?: number[]; // 다른 기기에서 이어받은 시각들
 }
+
+/** 진행 중인 시험이 바뀔 때마다 불린다 (live.ts가 클라우드 자동 저장을 건다) */
+export const hooks = { changed: (_id: string, _urgent: boolean): void => undefined };
 
 const GRACE_MS = 60_000;
 
@@ -83,6 +91,7 @@ function clip(s: string): string {
 const dir = () => path.join(config.dataDir, "exams");
 
 export function save(e: Exam) {
+  if (!/^[\w-]+$/.test(e.id)) throw new HttpError(400, "잘못된 시험 id");
   fs.mkdirSync(dir(), { recursive: true });
   const p = path.join(dir(), `${e.id}.json`);
   const tmp = `${p}.tmp`;
@@ -138,14 +147,15 @@ function problemOf(set: ProblemSet, id: string): Problem {
   return p;
 }
 
+/** 진행 중인 시험. 다른 기기가 이어받은 시험(isTaken)은 이 기기 것이 없을 때만 돌려준다 */
 export function activeExam(): Exam | null {
-  const e = listExams().find((x) => x.endedAt === null && !isRetry(x)) ?? null;
-  return e;
+  const live = listExams().filter((x) => x.endedAt === null && !isRetry(x));
+  return live.find((x) => !isTaken(x.id)) ?? live[0] ?? null;
 }
 
 export function createExam(setId: string, mode: Mode, flags: string, durationMin: number | undefined, owner: string): Exam {
   const cur = activeExam();
-  if (cur) throw new HttpError(409, "진행 중인 시험이 있습니다. 먼저 종료하세요.");
+  if (cur && !isTaken(cur.id)) throw new HttpError(409, "진행 중인 시험이 있습니다. 먼저 종료하세요.");
   const set = loadSet(setId);
   const now = Date.now();
   const e: Exam = {
@@ -177,7 +187,14 @@ export function createExam(setId: string, mode: Mode, flags: string, durationMin
     }),
   };
   save(e);
+  hooks.changed(e.id, true);
   return e;
+}
+
+/** 다른 기기가 이어받은 시험은 이 기기에서 더 바꿀 수 없다 */
+export const TAKEN_STATUS = 423;
+function assertMine(id: string) {
+  if (isTaken(id)) throw new HttpError(TAKEN_STATUS, "다른 기기에서 이어서 풀고 있는 시험입니다");
 }
 
 function rec(e: Exam, pid: string): ProblemRecord {
@@ -187,6 +204,7 @@ function rec(e: Exam, pid: string): ProblemRecord {
 }
 
 function assertOpen(e: Exam, grace = 0) {
+  assertMine(e.id);
   if (e.endedAt !== null) throw new HttpError(409, "이미 종료된 시험입니다");
   if (isPaused(e)) throw new HttpError(409, "일시정지 중입니다. [계속하기]를 누른 뒤 다시 시도하세요.");
   if (Date.now() > deadline(e) + grace) throw new HttpError(409, "시험 시간이 끝났습니다");
@@ -195,22 +213,26 @@ function assertOpen(e: Exam, grace = 0) {
 export function pauseExam(id: string): Exam {
   const e = loadExam(id);
   if (isRetry(e)) throw new HttpError(409, "다시 풀기에는 시간 제한이 없습니다");
+  assertMine(id);
   if (e.endedAt !== null) throw new HttpError(409, "이미 종료된 시험입니다");
   if (Date.now() > deadline(e)) throw new HttpError(409, "시험 시간이 끝났습니다");
   if (!isPaused(e)) {
     e.pauses = [...(e.pauses ?? []), { start: Date.now(), end: null }];
     save(e);
+    hooks.changed(id, true);
   }
   return e;
 }
 
 export function resumeExam(id: string): Exam {
   const e = loadExam(id);
+  assertMine(id);
   if (e.endedAt !== null) throw new HttpError(409, "이미 종료된 시험입니다");
   const p = (e.pauses ?? []).find((x) => x.end === null);
   if (p) {
     p.end = Date.now();
     save(e);
+    hooks.changed(id, true);
   }
   return e;
 }
@@ -219,6 +241,7 @@ export function markOpened(id: string, pid: string): Exam {
   const e = loadExam(id);
   const r = rec(e, pid);
   if (e.endedAt !== null) return e;
+  assertMine(id);
   const now = Date.now();
   let changed = false;
   if (r.firstOpenedAt === null) {
@@ -229,20 +252,36 @@ export function markOpened(id: string, pid: string): Exam {
     e.visits = [...(e.visits ?? []), { at: now, pid }];
     changed = true;
   }
-  if (changed) save(e);
+  if (changed) {
+    save(e);
+    hooks.changed(id, false);
+  }
   return e;
 }
 
 export function saveCode(id: string, pid: string, code: string, at: number): Exam {
   const e = loadExam(id);
   if (e.endedAt !== null) return e;
+  assertMine(id);
   const r = rec(e, pid);
   if (at >= r.codeSavedAt) {
+    const changed = r.code !== code;
     r.code = code;
     r.codeSavedAt = at;
     save(e);
+    if (changed) hooks.changed(id, false);
   }
   return e;
+}
+
+/** 추가한 테스트 케이스 저장 (값의 형식은 실행할 때 검사한다) */
+export function saveCustom(id: string, pid: string, custom: CustomCase[]) {
+  const e = loadExam(id);
+  if (e.endedAt !== null) return;
+  assertMine(id);
+  rec(e, pid).custom = custom;
+  save(e);
+  hooks.changed(id, false);
 }
 
 export interface CustomCase {
@@ -290,6 +329,7 @@ export async function runInExam(id: string, pid: string, code: string, custom: C
     memoryLimitMb: p.memoryLimitMb,
   });
   // 실행 횟수, 코드 저장, 경고(리포트용) 기록
+  assertMine(id); // 실행하는 사이에 다른 기기가 이어받았을 수 있다
   const e2 = loadExam(id);
   const pr = rec(e2, pid);
   pr.runCount++;
@@ -316,6 +356,7 @@ export async function runInExam(id: string, pid: string, code: string, custom: C
     }),
   });
   save(e2);
+  hooks.changed(id, true);
   return {
     // 경고는 시험 중 숨김 (다시 풀기에서는 보여 줌)
     compile: { ok: r.compile.ok, message: r.compile.message, warnings: isRetry(e2) ? r.compile.warnings : undefined },
@@ -364,12 +405,14 @@ export async function submit(id: string, pid: string, code: string) {
   const e = loadExam(id);
   assertOpen(e, GRACE_MS);
   const sub = await grade(e, pid, code, false);
+  assertMine(id);
   const e2 = loadExam(id);
   const pr = rec(e2, pid);
   pr.submissions.push(sub);
   pr.code = code;
   pr.codeSavedAt = Date.now();
   save(e2);
+  hooks.changed(id, true);
   if (e2.mode === "real") return { mode: "real" as const, at: sub.at };
   if (isRetry(e2)) {
     // 다시 풀기: 시험이 끝났으므로 실패한 케이스의 입력·기댓값·내 출력과 경고까지 공개
@@ -406,6 +449,7 @@ export function finishExam(id: string, codes: Record<string, string>, reason: "m
   const job = (async () => {
     const e = loadExam(id);
     if (e.endedAt !== null) return e;
+    assertMine(id);
     const now = Date.now();
     for (const p of e.pauses ?? []) if (p.end === null) p.end = now;
     for (const pr of e.problems) {
@@ -416,11 +460,13 @@ export function finishExam(id: string, codes: Record<string, string>, reason: "m
       }
     }
     save(e);
+    hooks.changed(id, true); // 채점이 오래 걸려도 마지막 코드는 먼저 클라우드에
     for (const pr of e.problems) {
       const last = pr.submissions.at(-1);
       const changed = last ? last.code !== pr.code : pr.code !== pr.starter;
       if (changed) pr.submissions.push(await grade(e, pr.id, pr.code, true));
     }
+    assertMine(id); // 채점하는 사이에 다른 기기가 이어받았으면 그쪽 기록을 따른다
     e.endedAt = reason === "timeout" ? Math.min(now, deadline(e)) : now;
     e.endReason = reason;
     save(e);
@@ -430,13 +476,8 @@ export function finishExam(id: string, codes: Record<string, string>, reason: "m
   return job;
 }
 
-/** 시간이 지난 진행 중 시험은 저장된 코드로 자동 종료 (브라우저를 닫아 둔 경우) */
-export async function expireIfNeeded(e: Exam | null): Promise<Exam | null> {
-  if (e && e.endedAt === null && !isPaused(e) && Date.now() > deadline(e) + 5_000) {
-    return finishExam(e.id, {}, "timeout");
-  }
-  return e;
-}
+/** 제한 시간이 graceMs 넘게 지났는데 아직 종료되지 않은 시험인지 (브라우저를 닫아 둔 경우) */
+export const isExpired = (e: Exam, graceMs = 5_000) => e.endedAt === null && !isPaused(e) && Date.now() > deadline(e) + graceMs;
 
 export function deleteExam(id: string) {
   const e = loadExam(id);
@@ -506,6 +547,8 @@ export function publicExam(e: Exam) {
     serverNow: Date.now(),
     deadline: deadline(e),
     paused: isPaused(e),
+    elsewhere: e.endedAt === null && isTaken(e.id), // 다른 기기에서 진행 중
+    savedAt: getMeta(e.id).savedAt,
     pausedMs: pausedMs(e, e.endedAt ?? Date.now()),
     problems: e.problems.map((p) => ({
       ...p,

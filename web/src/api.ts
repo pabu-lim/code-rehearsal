@@ -1,5 +1,5 @@
 import type { CoachData } from "./accountReport";
-import type { CustomCase, Exam, History, Profile, ProblemSet, RunResponse, SetSummary, SubmitResponse } from "./types";
+import type { CustomCase, Exam, History, LiveStatus, Profile, ProblemSet, RunResponse, SetSummary, SubmitResponse } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -42,19 +42,25 @@ export const api = {
   profile: () => call<Profile>("GET", "/api/profile"),
   setNickname: (nickname: string) => call<Profile>("POST", "/api/profile", { nickname }),
   active: () => call<Exam | null>("GET", "/api/exams/active"),
+  /** 이 PC에 있는 것만 바로 (클라우드 조회를 기다리지 않음) */
+  activeQuick: () => call<Exam | null>("GET", "/api/exams/active?quick"),
+  live: (id: string) => call<LiveStatus>("GET", `/api/exams/${id}/live`),
+  takeover: (id: string) => call<Exam>("POST", `/api/exams/${id}/takeover`),
+  saveCases: (id: string, problemId: string, cases: CustomCase[]) =>
+    call("POST", `/api/exams/${id}/cases`, { problemId, cases }),
   exam: (id: string) => call<Exam>("GET", `/api/exams/${encodeURIComponent(id)}`),
   start: (setId: string, mode: "real" | "practice", flags: string, durationMin?: number) =>
     call<Exam>("POST", "/api/exams", { setId, mode, flags, durationMin }),
   open: (id: string, problemId: string) => call("POST", `/api/exams/${id}/open`, { problemId }),
   saveCode: (id: string, problemId: string, code: string, at: number) =>
     call("POST", `/api/exams/${id}/code`, { problemId, code, at }),
-  /** 페이지를 떠날 때도 전송되도록 keepalive 사용 */
+  /** 페이지를 떠날 때도 전송되도록 keepalive 사용. leaving: 클라우드에도 바로 저장 */
   saveCodeKeepalive: (id: string, problemId: string, code: string, at: number) => {
     void fetch(`/api/exams/${id}/code`, {
       method: "POST",
       keepalive: true,
       headers: { "content-type": "application/json", "x-code-rehearsal": "1" },
-      body: JSON.stringify({ problemId, code, at }),
+      body: JSON.stringify({ problemId, code, at, leaving: true }),
     }).catch(() => undefined);
   },
   run: (id: string, problemId: string, code: string, custom: CustomCase[]) =>

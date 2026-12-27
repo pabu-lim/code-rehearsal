@@ -7,8 +7,9 @@ import { ResultPanel, type Output } from "../components/ResultPanel";
 import { SettingsDialog } from "../components/SettingsDialog";
 import { Split } from "../components/Split";
 import { fmtClock } from "../format";
-import "../monaco";
-import { loadCases, localCode, storeCases, storeLocalCode, useSettings } from "../settings";
+import { monaco } from "../monaco";
+import { copyText } from "../accountReport";
+import { clearLocal, loadCases, localCode, storeCases, storeLocalCode, useSettings } from "../settings";
 import type { CustomCase, Exam, ProblemSet } from "../types";
 
 export function ExamPage({
@@ -39,6 +40,14 @@ export function ExamPage({
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const codesRef = useRef(codes);
   codesRef.current = codes;
+  const [taken, setTaken] = useState(false); // 다른 기기가 이어받음 → 이 화면은 잠금
+  const [unsaved, setUnsaved] = useState(false); // 클라우드 저장이 밀려 있음
+  /** 채점기가 423으로 답하면 다른 기기가 이어받은 것 */
+  const noteTaken = useCallback((err: unknown) => {
+    const t = err instanceof ApiError && err.status === 423;
+    if (t) setTaken(true);
+    return t;
+  }, []);
 
   // ---- 불러오기 (새로고침 복구) ----
   useEffect(() => {
@@ -51,8 +60,11 @@ export function ExamPage({
         const s = await api.set(e.setId);
         const c: Record<string, string> = {};
         const cs: Record<string, CustomCase[]> = {};
+        // 예전에 이 화면에서 열었던 에디터 내용이 남아 있으면 그것이 보이므로 비운다
+        for (const m of monaco.editor.getModels()) m.dispose();
+        if (e.elsewhere) setTaken(true);
         for (const p of e.problems) {
-          const local = localCode(e.id, p.id);
+          const local = e.elsewhere ? null : localCode(e.id, p.id);
           if (local && local.at > p.codeSavedAt && local.code !== p.code) {
             // 브라우저 백업이 더 최신: 채점기에도 바로 반영
             c[p.id] = local.code;
@@ -60,7 +72,8 @@ export function ExamPage({
           } else {
             c[p.id] = p.code;
           }
-          cs[p.id] = loadCases(e.id, p.id);
+          cs[p.id] = p.custom ?? loadCases(e.id, p.id);
+          if (!p.custom && cs[p.id].length && !e.elsewhere) void api.saveCases(e.id, p.id, cs[p.id]).catch(() => undefined);
         }
         setCodes(c);
         setCases(cs);
@@ -74,13 +87,14 @@ export function ExamPage({
 
   const problems = exam?.problems ?? [];
   const cur = problems[Math.min(idx, Math.max(0, problems.length - 1))];
+  const curId = cur?.id;
   const curSet = useMemo(() => set?.problems.find((p) => p.id === cur?.id), [set, cur]);
 
   // 문제를 처음 연 시각 기록
   useEffect(() => {
-    if (exam && cur) void api.open(exam.id, cur.id).catch(() => undefined);
+    if (exam && cur && !exam.elsewhere) void api.open(exam.id, cur.id).catch(noteTaken);
     if (exam && !exam.retryOf) sessionStorage.setItem("cr.tab", String(idx));
-  }, [exam, cur, idx]);
+  }, [exam, cur, idx, noteTaken]);
 
   // ---- 코드 저장 (브라우저 즉시 + 채점기 0.8초 뒤) ----
   const flushSave = useCallback(
@@ -89,15 +103,17 @@ export function ExamPage({
       window.clearTimeout(saveTimers.current[pid]);
       delete saveTimers.current[pid];
       const code = codesRef.current[pid];
-      if (code !== undefined) void api.saveCode(exam.id, pid, code, Date.now()).catch(() => undefined);
+      if (code !== undefined) void api.saveCode(exam.id, pid, code, Date.now()).catch(noteTaken);
     },
-    [exam],
+    [exam, noteTaken],
   );
   // 페이지를 떠나거나 숨겨질 때 저장 대기 중인 코드를 즉시 전송
   useEffect(() => {
     if (!exam) return;
     const flushAll = () => {
-      for (const pid of Object.keys(saveTimers.current)) {
+      if (taken) return;
+      // 저장 대기 중인 문제 + 지금 문제(채점기에는 저장됐어도 클라우드 저장을 앞당기도록)
+      for (const pid of new Set([...Object.keys(saveTimers.current), ...(curId ? [curId] : [])])) {
         window.clearTimeout(saveTimers.current[pid]);
         delete saveTimers.current[pid];
         const code = codesRef.current[pid];
@@ -111,7 +127,7 @@ export function ExamPage({
       window.removeEventListener("pagehide", flushAll);
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, [exam]);
+  }, [exam, curId, taken]);
 
   const onCode = (pid: string, code: string) => {
     setCodes((c) => ({ ...c, [pid]: code }));
@@ -135,7 +151,7 @@ export function ExamPage({
       skew.current = e.serverNow - Date.now();
       setExam(e);
     } catch (err) {
-      alert((err as Error).message);
+      if (!noteTaken(err)) alert((err as Error).message);
     } finally {
       setPausing(false);
     }
@@ -152,11 +168,49 @@ export function ExamPage({
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) return onFinished(exam.id);
         setFinishing("");
-        alert(`시험 종료 중 오류: ${(err as Error).message}`);
+        if (!noteTaken(err)) alert(`시험 종료 중 오류: ${(err as Error).message}`);
       }
     },
-    [exam, finishing, onFinished],
+    [exam, finishing, onFinished, noteTaken],
   );
+
+  // ---- 다른 기기가 이어받았는지, 클라우드 저장이 밀렸는지 확인 ----
+  const examId = exam && !exam.retryOf ? exam.id : "";
+  useEffect(() => {
+    if (!examId || finishing) return;
+    let stop = false;
+    const ask = async () => {
+      try {
+        const s = await api.live(examId);
+        if (stop) return;
+        if (s.state === "ended") onFinished(examId);
+        else setTaken(s.state === "taken");
+        setUnsaved(s.unsavedMs > 30_000);
+      } catch {
+        // 채점기가 잠깐 꺼져 있음: 다음에 다시
+      }
+    };
+    void ask();
+    const t = window.setInterval(() => void ask(), 10_000);
+    return () => {
+      stop = true;
+      window.clearInterval(t);
+    };
+  }, [examId, finishing, onFinished]);
+
+  const [taking, setTaking] = useState("");
+  const takeBack = async () => {
+    if (!exam) return;
+    setTaking("이어받는 중…");
+    try {
+      const e = await api.takeover(exam.id);
+      clearLocal(exam.id);
+      if (e.endedAt !== null) onFinished(exam.id);
+      else location.reload(); // 에디터까지 새 내용으로
+    } catch (err) {
+      setTaking((err as Error).message);
+    }
+  };
 
   // ---- 타이머 ----
   useEffect(() => {
@@ -166,8 +220,8 @@ export function ExamPage({
   // 일시정지 중에는 남은 시간이 멈춰 있다
   const remaining = !exam ? 0 : exam.paused ? exam.deadline - exam.serverNow : exam.deadline - (now + skew.current);
   useEffect(() => {
-    if (exam && !exam.retryOf && remaining <= 0 && !finishing) void finish("timeout");
-  }, [exam, remaining, finishing, finish]);
+    if (exam && !exam.retryOf && remaining <= 0 && !finishing && !taken) void finish("timeout");
+  }, [exam, remaining, finishing, finish, taken]);
 
   if (loadError)
     return (
@@ -191,6 +245,7 @@ export function ExamPage({
     try {
       setOut({ kind: "run", data: await api.run(exam.id, pid, codes[pid], cases[pid] ?? []) });
     } catch (err) {
+      noteTaken(err);
       setOut({ kind: "error", message: (err as Error).message });
     } finally {
       setBusy(false);
@@ -207,6 +262,7 @@ export function ExamPage({
         e && { ...e, problems: e.problems.map((p) => (p.id === pid ? { ...p, submissions: [...p.submissions, { at: r.at, auto: false }] } : p)) },
       );
     } catch (err) {
+      noteTaken(err);
       setOut({ kind: "error", message: (err as Error).message });
     } finally {
       setBusy(false);
@@ -234,7 +290,12 @@ export function ExamPage({
           ))}
         </nav>
         <span className="grow" />
-        {!exam.retryOf && (
+        {unsaved && !taken && (
+          <span className="unsaved" title="인터넷이 다시 연결되면 자동으로 저장됩니다. 코드는 이 PC에 저장되어 있습니다.">
+            클라우드 저장 안 됨 (이 PC에는 저장됨)
+          </span>
+        )}
+        {!exam.retryOf && !taken && (
           <>
             <div className={`timer ${low ? "low" : ""}`}>
               남은 시간 <b>{fmtClock(remaining)}</b>
@@ -258,9 +319,11 @@ export function ExamPage({
             리포트로 돌아가기
           </button>
         ) : (
-          <button className="btn end" onClick={() => setDialog("finish")}>
-            시험 종료
-          </button>
+          !taken && (
+            <button className="btn end" onClick={() => setDialog("finish")}>
+              시험 종료
+            </button>
+          )
         )}
       </header>
 
@@ -314,7 +377,7 @@ export function ExamPage({
                         inlineSuggest: { enabled: false },
                         tabCompletion: "off",
                         hover: { enabled: settings.autocomplete ? "on" : "off" },
-                        readOnly: exam.paused,
+                        readOnly: exam.paused || taken,
                       }}
                     />
                   </div>
@@ -360,6 +423,7 @@ export function ExamPage({
           onSave={(c) => {
             setCases((m) => ({ ...m, [pid]: c }));
             storeCases(exam.id, pid, c);
+            void api.saveCases(exam.id, pid, c).catch(noteTaken);
           }}
         />
       )}
@@ -396,7 +460,39 @@ export function ExamPage({
           onCancel={() => setDialog("")}
         />
       )}
-      {exam.paused && !finishing && (
+      {taken && !finishing && (
+        <div className="pause-screen">
+          <div className="pause-box">
+            <div className="pause-title">다른 기기에서 이어서 푸는 중</div>
+            <p className="muted">
+              이 시험은 다른 기기에서 이어받아 풀고 있어 이 화면은 잠겼습니다.
+              <br />
+              이 기기에서 이어받으면 저쪽에서 마지막으로 저장된 코드부터 시작하고, 저쪽 화면이 잠깁니다.
+            </p>
+            {taking && <p className="muted">{taking}</p>}
+            <div className="taken-actions">
+              <button className="btn primary big" onClick={() => void takeBack()} disabled={taking === "이어받는 중…"}>
+                이 기기에서 이어서 풀기
+              </button>
+              <button className="btn big" onClick={onHome}>
+                첫 화면으로
+              </button>
+            </div>
+            {!exam.elsewhere && (
+              <button
+                className="link small"
+                onClick={() => {
+                  const text = problems.map((p, i) => `// ===== 문제 ${i + 1}. ${p.title} =====\n${codesRef.current[p.id] ?? ""}`).join("\n\n");
+                  void copyText(text).then(() => setTaking("이 화면에 있던 코드를 복사했습니다."));
+                }}
+              >
+                잠기기 전 이 화면에 있던 코드 복사
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {exam.paused && !finishing && !taken && (
         <div className="pause-screen">
           <div className="pause-box">
             <div className="pause-title">일시정지</div>

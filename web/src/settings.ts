@@ -52,6 +52,11 @@ export function localCode(examId: string, pid: string): { code: string; at: numb
 export function storeLocalCode(examId: string, pid: string, code: string, at: number) {
   localStorage.setItem(`cr.code.${examId}.${pid}`, JSON.stringify({ code, at }));
 }
+/** 다른 기기에서 이어받을 때: 이 브라우저에 남은 예전 코드·케이스가 새 내용을 덮지 않게 지운다 */
+export function clearLocal(examId: string) {
+  for (const k of Object.keys(localStorage))
+    if (k.startsWith(`cr.code.${examId}.`) || k.startsWith(`cr.cases.${examId}.`)) localStorage.removeItem(k);
+}
 export function loadCases(examId: string, pid: string) {
   try {
     return JSON.parse(localStorage.getItem(`cr.cases.${examId}.${pid}`) ?? "[]");

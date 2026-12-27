@@ -4,7 +4,7 @@ import { api } from "../api";
 import { JudgeFooter } from "../components/JudgeFooter";
 import { SettingsDialog } from "../components/SettingsDialog";
 import { fmtDateTime, fmtDuration, fmtScore } from "../format";
-import { getSettings, useSettings } from "../settings";
+import { clearLocal, getSettings, useSettings } from "../settings";
 import type { Exam, ExamSummary, Profile, SetSummary } from "../types";
 
 export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (id: string) => void }) {
@@ -27,7 +27,7 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
 
   const refresh = () => {
     setError("");
-    Promise.all([api.sets(), api.active(), api.profile()]).then(
+    Promise.all([api.sets(), api.activeQuick(), api.profile()]).then(
       ([s, a, p]) => {
         setSets(s);
         setActive(a);
@@ -43,6 +43,7 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
       (h) => {
         setHistory(h.items.filter((x) => x.endedAt !== null));
         setSyncError(h.syncError);
+        setActive(h.active); // 다른 기기에서 진행 중인 시험까지 포함
         setLoadingHistory(false);
       },
       (e) => {
@@ -85,6 +86,23 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
       refresh();
     } catch (e) {
       setNickError((e as Error).message);
+    }
+  };
+
+  // 다른 기기에서 진행 중인 시험 이어받기
+  const [taking, setTaking] = useState(false);
+  const takeover = async (id: string) => {
+    setTaking(true);
+    setError("");
+    try {
+      const e = await api.takeover(id);
+      clearLocal(id);
+      if (e.endedAt !== null) return onReport(id); // 그사이 저쪽에서 끝남
+      sessionStorage.setItem("cr.tab", "0");
+      onExam();
+    } catch (e) {
+      setError((e as Error).message);
+      setTaking(false);
     }
   };
 
@@ -161,7 +179,7 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
                 </span>
               </div>
               <span className="grow" />
-              {!active && (
+              {(!active || active.elsewhere) && (
                 <button className="btn ghost" onClick={() => setEditingNick(true)}>
                   변경
                 </button>
@@ -178,10 +196,23 @@ export function HomePage({ onExam, onReport }: { onExam: () => void; onReport: (
             <b>진행 중인 시험</b>: {active.setName} ({active.mode === "real" ? "실전" : "연습"} 모드) · 남은 시간{" "}
             {fmtDuration(active.deadline - active.serverNow)}
             {active.paused && " (일시정지 중)"}
+            {active.elsewhere && (
+              <div className="muted small">
+                다른 기기에서 진행 중입니다
+                {active.savedAt && ` · 마지막 저장 ${fmtDateTime(active.savedAt)}`}. 이어받으면 코드·남은 시간·제출 기록이 그대로 옮겨 오고, 저쪽
+                화면은 잠깁니다.
+              </div>
+            )}
           </div>
-          <button className="btn primary" onClick={onExam}>
-            이어서 풀기
-          </button>
+          {active.elsewhere ? (
+            <button className="btn primary" onClick={() => void takeover(active.id)} disabled={taking}>
+              {taking ? "이어받는 중…" : "이 기기에서 이어서 풀기"}
+            </button>
+          ) : (
+            <button className="btn primary" onClick={onExam}>
+              이어서 풀기
+            </button>
+          )}
         </div>
       )}
 

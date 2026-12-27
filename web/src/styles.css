@@ -500,6 +500,16 @@ pre.out {
   color: var(--text);
   margin-left: 6px;
 }
+.taken-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.unsaved {
+  color: var(--red);
+  font-size: 12px;
+}
 
 .history-head {
   display: flex;

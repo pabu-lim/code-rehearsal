@@ -106,6 +106,7 @@ export interface ProblemRecord {
   lastRunWarnings?: string;
   submissions: Submission[];
   runs?: RunRecord[]; // 코드 실행 기록 (시험이 끝난 뒤에만 온다)
+  custom?: CustomCase[]; // 추가한 테스트 케이스
 }
 
 export interface Exam {
@@ -126,6 +127,15 @@ export interface Exam {
   visits?: { at: number; pid: string }[]; // 문제를 옮겨 다닌 순서
   problems: ProblemRecord[];
   retryOf?: string; // '다시 풀기' 세션이면 원래 시험 id
+  elsewhere?: boolean; // 다른 기기에서 진행 중 (이 기기에서는 이어받아야 풀 수 있음)
+  savedAt?: number; // 클라우드에 마지막으로 저장된 시각
+  handoffs?: number[]; // 다른 기기에서 이어받은 시각들
+}
+
+/** 시험 화면이 주기적으로 묻는 상태 */
+export interface LiveStatus {
+  state: "mine" | "taken" | "ended";
+  unsavedMs: number; // 클라우드에 올리지 못한 변경이 쌓인 시간
 }
 
 export interface ExamSummary {
@@ -144,6 +154,7 @@ export interface ExamSummary {
 export interface History {
   items: ExamSummary[];
   syncError: string;
+  active: Exam | null; // 진행 중인 시험 (다른 기기 포함)
 }
 
 export interface Profile {
