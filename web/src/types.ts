@@ -162,6 +162,12 @@ export interface Profile {
   sync: { configured: boolean; lastOkAt: number; lastError: string };
 }
 
+export interface Progress {
+  label?: string;
+  done: number;
+  total: number;
+}
+
 export interface RunResponse {
   compile: CompileInfo;
   results: CaseResult[];

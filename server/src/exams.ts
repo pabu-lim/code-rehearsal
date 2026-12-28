@@ -380,6 +380,7 @@ async function grade(e: Exam, pid: string, code: string, auto: boolean): Promise
     cases: p.hidden,
     timeLimitMs: p.timeLimitSec * 1000,
     memoryLimitMb: p.memoryLimitMb,
+    label: `문제 ${e.problems.findIndex((x) => x.id === pid) + 1}`,
   });
   const passed = r.results.filter((c) => c.verdict === "pass").length;
   const total = p.hidden.length;

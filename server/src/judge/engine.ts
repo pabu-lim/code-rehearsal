@@ -42,6 +42,7 @@ export interface JudgeRequest {
   timeLimitMs: number;
   memoryLimitMb?: number;
   stackLimitMb?: number;
+  label?: string; // 진행 상황에 표시할 이름 (예: "문제 2")
 }
 
 export interface JudgeResult {
@@ -330,18 +331,86 @@ export function enqueue<T>(job: () => Promise<T>): Promise<T> {
   return p;
 }
 
+/** 지금 채점 중인 작업의 진행 상황 (화면 표시용). 채점 중이 아니면 null */
+export interface Progress {
+  label?: string;
+  done: number;
+  total: number;
+}
+let current: Progress | null = null;
+export const progress = () => current;
+
+// ---------------- 시간 초과가 이어질 때 ----------------
+// 무한루프 코드는 케이스마다 시간 제한(보통 10초)을 다 채워서, 숨은 케이스 30개면 5분이 걸린다.
+// 그래서 한 케이스가 제한 시간을 넘기면
+//   1) 나머지를 먼저 PROBE_MS씩만 돌려 금방 끝나는 케이스부터 판정하고
+//   2) 남은 케이스를 입력이 작은 것부터 제한 시간을 다 주고 다시 돌린다. (느려도 끝나는 케이스는 통과해야 한다)
+//   3) 여기서도 제한 시간을 넘기는 케이스가 나오면
+//      - 끝난 케이스가 하나도 없으면 완전한 무한루프이므로 나머지는 시간 초과로 본다.
+//      - 끝난 케이스가 있으면 나머지가 RETRY_TOTAL_MS를 나눠 쓴다. (시간 안에 끝난 케이스가 쓴 시간은 빼지 않는다)
+const PROBE_MS = 500; // 정답 풀이는 모든 문제에서 케이스당 50ms 안에 끝난다
+const RETRY_TOTAL_MS = 30_000;
+const PROBE_MIN_LIMIT_MS = 2000; // 제한 시간이 이보다 짧으면 그냥 모두 끝까지 돌린다
+
+export async function runAll(
+  cases: CaseInput[],
+  limitMs: number,
+  run: (c: CaseInput, limitMs: number) => Promise<CaseResult>,
+  onDone: () => void = () => undefined,
+): Promise<CaseResult[]> {
+  const results: CaseResult[] = new Array(cases.length);
+  const pending: number[] = [];
+  let overLimit = 0; // 제한 시간을 끝까지 주고도 넘긴 케이스 수
+  let finished = false; // 시간 안에 끝난 케이스가 있는지 (맞았는지와는 상관없음)
+  for (let i = 0; i < cases.length; i++) {
+    const probe = overLimit > 0 && limitMs >= PROBE_MIN_LIMIT_MS;
+    results[i] = await run(cases[i], probe ? PROBE_MS : limitMs);
+    const tle = results[i].verdict === "tle";
+    if (!tle) finished = true;
+    if (tle && probe) pending.push(i);
+    else {
+      if (tle) overLimit++;
+      onDone();
+    }
+  }
+  const size = new Map(pending.map((i) => [i, stringify(cases[i].input).length]));
+  pending.sort((a, b) => size.get(a)! - size.get(b)!);
+  let left = RETRY_TOTAL_MS;
+  for (const [k, i] of pending.entries()) {
+    let given = PROBE_MS;
+    if (overLimit < 2) given = limitMs;
+    else if (finished) given = Math.max(PROBE_MS, Math.min(limitMs, left / (pending.length - k)));
+    if (given > PROBE_MS) results[i] = await run(cases[i], given);
+    if (results[i].verdict !== "tle") finished = true;
+    else if (overLimit < 2) overLimit++;
+    else {
+      if (given > PROBE_MS) left -= given;
+      if (given < limitMs)
+        results[i].detail = `${(given / 1000).toFixed(1)}초까지만 실행 (다른 케이스가 이미 제한 시간 ${limitMs / 1000}초를 넘김)`;
+    }
+    onDone();
+  }
+  return results;
+}
+
 export function judge(req: JudgeRequest): Promise<JudgeResult> {
   const flags = parseFlags(req.flags); // 대기열에 넣기 전에 옵션 검사
   void flags;
   return enqueue(async () => {
-    const built = await compile(req.code, req.signature, req.flags);
-    if (!built.result.ok) return { compile: built.result, results: [] };
-    const results: CaseResult[] = [];
-    for (const c of req.cases) {
-      results.push(
-        await runCase(built.dir, req.signature, c, req.timeLimitMs, req.memoryLimitMb ?? config.runMemMb, req.stackLimitMb ?? config.runStackMb),
+    const p: Progress = { label: req.label, done: 0, total: req.cases.length };
+    current = p;
+    try {
+      const built = await compile(req.code, req.signature, req.flags);
+      if (!built.result.ok) return { compile: built.result, results: [] };
+      const results = await runAll(
+        req.cases,
+        req.timeLimitMs,
+        (c, limitMs) => runCase(built.dir, req.signature, c, limitMs, req.memoryLimitMb ?? config.runMemMb, req.stackLimitMb ?? config.runStackMb),
+        () => p.done++,
       );
+      return { compile: built.result, results };
+    } finally {
+      current = null;
     }
-    return { compile: built.result, results };
   });
 }

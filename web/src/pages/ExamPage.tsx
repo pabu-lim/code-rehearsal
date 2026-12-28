@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { CaseDialog } from "../components/CaseDialog";
 import { Markdown } from "../components/Markdown";
-import { ResultPanel, type Output } from "../components/ResultPanel";
+import { ProgressCount, ResultPanel, type Output } from "../components/ResultPanel";
 import { SettingsDialog } from "../components/SettingsDialog";
 import { Split } from "../components/Split";
 import { fmtClock } from "../format";
@@ -515,6 +515,7 @@ export function ExamPage({
           <div className="modal center">
             <span className="spinner" />
             <p>{finishing === "timeout" ? "시험 시간이 끝났습니다. 마지막 코드를 자동 제출하고 채점하는 중…" : "마지막 코드를 제출하고 채점하는 중…"}</p>
+            <ProgressCount label />
           </div>
         </div>
       )}

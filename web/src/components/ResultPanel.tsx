@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
 import { caseLine, fmtScore, fmtTime } from "../format";
-import type { CaseResult, RunResponse, SubmitResponse } from "../types";
+import type { CaseResult, Progress, RunResponse, SubmitResponse } from "../types";
 
 export type Output =
   | { kind: "idle" }
@@ -58,12 +60,33 @@ function RunCase({ c, i }: { c: CaseResult; i: number }) {
   );
 }
 
+/** 끝난 케이스 수와 지난 시간 "12/30 · 8초". 오래 걸려도 멈춘 것이 아님을 보여 준다 */
+export function ProgressCount({ label = false }: { label?: boolean }) {
+  const [p, setP] = useState<Progress | null>(null);
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const t = window.setInterval(() => {
+      setSec(Math.floor((Date.now() - t0) / 1000));
+      api.progress().then(setP, () => undefined);
+    }, 500);
+    return () => window.clearInterval(t);
+  }, []);
+  if (!p || p.total === 0) return null;
+  return (
+    <span className="progress">
+      {label && p.label ? `${p.label} · ` : ""}
+      {p.done}/{p.total} · {sec}초{sec >= 10 && ` (${label ? "문제마다 " : ""}보통 1분 안에 끝납니다)`}
+    </span>
+  );
+}
+
 export function ResultPanel({ out }: { out: Output }) {
   if (out.kind === "idle") return <div className="result-empty">실행 결과가 여기에 표시됩니다.</div>;
   if (out.kind === "running")
     return (
       <div className="result-empty">
-        <span className="spinner" /> {out.what === "run" ? "코드를 실행하고 있습니다…" : "채점 중입니다…"}
+        <span className="spinner" /> {out.what === "run" ? "코드를 실행하고 있습니다…" : "채점 중입니다…"} <ProgressCount />
       </div>
     );
   if (out.kind === "error") return <div className="result-error">{out.message}</div>;

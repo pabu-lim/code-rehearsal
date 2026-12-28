@@ -1,5 +1,5 @@
 import type { CoachData } from "./accountReport";
-import type { CustomCase, Exam, History, LiveStatus, Profile, ProblemSet, RunResponse, SetSummary, SubmitResponse } from "./types";
+import type { CustomCase, Exam, History, LiveStatus, Profile, Progress, ProblemSet, RunResponse, SetSummary, SubmitResponse } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -36,6 +36,8 @@ export const api = {
   health: () => call<Health>("GET", "/api/health"),
   restart: () => call("POST", "/api/admin/restart"),
   shutdown: () => call("POST", "/api/admin/shutdown"),
+  /** 지금 채점 중인 작업의 진행 상황 */
+  progress: () => call<Progress | null>("GET", "/api/progress"),
   sets: () => call<SetSummary[]>("GET", "/api/sets"),
   set: (id: string) => call<ProblemSet>("GET", `/api/sets/${encodeURIComponent(id)}`),
   exams: () => call<History>("GET", "/api/exams"),

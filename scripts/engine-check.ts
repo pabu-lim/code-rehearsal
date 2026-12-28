@@ -83,6 +83,19 @@ const leftover = execSync("ps -eo user:20,pid,etime,cmd | awk '$1==\"cr-sandbox\
 console.log(`  → 시간 초과 후 남은 샌드박스 프로세스: ${leftover ? "\n" + leftover : "없음 ✔"} (총 ${Date.now() - tleStart}ms)`);
 if (leftover) failures++;
 
+// 무한 루프를 제출해도 '케이스 수 × 제한 시간'만큼 걸리지 않아야 한다
+const manyStart = Date.now();
+const lim = limit ?? robot.timeLimitSec * 1000;
+await scenario(
+  "무한 루프 제출 (숨은 케이스 전체 → 제한 시간을 다 쓰는 케이스는 2개뿐)",
+  HEAD + "int solution(vector<string> maps) {\n    volatile int x = 0;\n    while (true) x = x ^ 1;\n    return 0;\n}\n",
+  (r) =>
+    all("tle")(r) &&
+    r.results.length === robot.hidden.length &&
+    Date.now() - manyStart < 2 * lim + robot.hidden.length * 600 + r.compile.ms + 2000,
+  { timeLimitMs: limit, hidden: true },
+);
+
 await scenario(
   "배열 범위 밖 접근 (operator[])",
   HEAD + "int solution(vector<string> maps) {\n    vector<int> v(10);\n    return v[100000000 + maps.size()];\n}\n",

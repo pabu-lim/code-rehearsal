@@ -500,6 +500,10 @@ pre.out {
   color: var(--text);
   margin-left: 6px;
 }
+.progress {
+  color: var(--muted);
+  font-family: var(--mono);
+}
 .taken-actions {
   display: flex;
   justify-content: center;

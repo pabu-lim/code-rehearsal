@@ -28,7 +28,7 @@ import {
   type Mode,
 } from "./exams.ts";
 import { starterCode } from "./judge/codegen.ts";
-import { BusyError, ensurePch, FlagError, initEngine, parseFlags } from "./judge/engine.ts";
+import { BusyError, ensurePch, FlagError, initEngine, parseFlags, progress } from "./judge/engine.ts";
 import { display, stringify } from "./judge/json.ts";
 import { check, dropTakenCopies, flush, hurry, liveStatus, pushEnded, resolveActive, startLive, syncOn, takeover } from "./live.ts";
 import { clearMeta, isTaken } from "./liveState.ts";
@@ -244,6 +244,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
   if (m === "GET" && parts[0] === "health") {
     return send(res, 200, { ok: true, now: Date.now(), version: VERSION, runbox: RUNBOX });
   }
+  if (m === "GET" && parts[0] === "progress") return send(res, 200, progress());
   if (m === "GET" && parts[0] === "sets" && parts.length === 1) {
     const sets = listSetIds().map((id) => {
       try {
