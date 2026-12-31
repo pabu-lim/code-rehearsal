@@ -1,7 +1,7 @@
 // 코치용 '풀이 과정': 코드 실행·제출할 때마다의 코드와 결과를 시간순으로 적어 사고 흐름을 보여 준다
 import { diffCode } from "./diff";
 import { fmtDateTime, fmtDuration, fmtScore, VERDICT_LABEL } from "./format";
-import type { Exam, ProblemRecord, RunRecord, Submission } from "./types";
+import type { Exam, ProblemRecord, RunRecord, StepRecord, Submission } from "./types";
 
 /** [a, b] 구간 안에서 일시정지했던 시간 */
 export function pausedWithin(e: Exam, a: number, b: number): number {
@@ -74,24 +74,59 @@ function submitSummary(s: Submission): { head: string; lines: string[] } {
   return { head: `${fmtScore(s.score ?? 0)}점, 숨은 케이스 ${s.passed}/${s.total} 통과${why ? ` (${why})` : ""}`, lines: [] };
 }
 
+/** 이 코드에서 바꾸지 않고 멈춰 있던 시간 (다른 문제를 본 시간·일시정지 제외). 짧거나 알 수 없으면 0 */
+export function stalledMs(e: Exam, pid: string, s: StepRecord): number {
+  const a = viewedMs(e, pid, s.at);
+  const b = viewedMs(e, pid, s.until);
+  const ms = a === null || b === null ? 0 : b - a;
+  if (ms < 30_000) return 0;
+  return e.retryOf && ms > 30 * 60_000 ? 0 : ms; // 다시 풀기는 며칠 뒤에 이어서 하기도 한다
+}
+
+/** 앞 코드에서 없어진 줄 수 (들여쓰기·괄호만 있는 줄 제외) */
+function lostLines(from: string, to: string): number {
+  const lines = (c: string) => c.split("\n").map((l) => l.trim()).filter((l) => l && !/^[{}();]+$/.test(l));
+  const left = lines(to);
+  return lines(from).filter((l) => {
+    const i = left.indexOf(l);
+    if (i >= 0) left.splice(i, 1);
+    return i < 0;
+  }).length;
+}
+
+/** 코치에게 보여 줄 과정이 있는지 (다시 풀기 기록용) */
+export const hasProcess = (p: ProblemRecord) => !!(p.submissions.length || p.runs?.length || p.steps?.length || p.code.trimEnd() !== p.starter.trimEnd());
+
 /**
  * 한 문제의 풀이 과정과 최종 코드.
  * - 제출한 코드는 모두 전체를 넣는다 (앞에 똑같은 코드를 이미 적었으면 어디인지만 적는다)
- * - 코드 실행은 첫 코드는 전체, 그다음부터는 직전 기록에서 바뀐 부분
+ * - 코드 실행·중간 기록은 첫 코드는 전체, 그다음부터는 직전 기록에서 바뀐 부분
+ * brief: 여러 시험을 한꺼번에 복사할 때. 중간 기록은 버린 접근과 오래 멈춘 지점만 넣는다
  */
-export function processLines(e: Exam, p: ProblemRecord, h: string): string[] {
+export function processLines(e: Exam, p: ProblemRecord, h: string, brief = false): string[] {
   const retry = !!e.retryOf;
   const runs = p.runs ?? [];
-  const events = [
-    ...runs.map((r, i) => ({ at: r.at, code: r.code, name: `코드 실행 ${i + 1}`, submit: false, ...runSummary(r) })),
-    ...p.submissions.map((s, i) => ({ at: s.at, code: s.code ?? "", name: `제출 ${i + 1}${s.auto ? " (시험 종료 때 자동 제출)" : ""}`, submit: true, ...submitSummary(s) })),
+  const steps = p.steps ?? [];
+  const all = [
+    ...steps.map((s, i) => {
+      const stalled = stalledMs(e, p.id, s);
+      return { at: s.at, code: s.code, name: `중간 기록 ${i + 1}`, submit: false, step: true, stalled, head: stalled ? `이 코드에서 ${fmtDuration(stalled)} 동안 멈춤` : "작성 중", lines: [] as string[] };
+    }),
+    ...runs.map((r, i) => ({ at: r.at, code: r.code, name: `코드 실행 ${i + 1}`, submit: false, step: false, stalled: 0, ...runSummary(r) })),
+    ...p.submissions.map((s, i) => ({ at: s.at, code: s.code ?? "", name: `제출 ${i + 1}${s.auto ? " (시험 종료 때 자동 제출)" : ""}`, submit: true, step: false, stalled: 0, ...submitSummary(s) })),
   ].sort((a, b) => a.at - b.at);
+  const lastCode = p.submissions.at(-1)?.code ?? p.code;
+  const lost = new Map(all.map((x, i) => [x, x.step ? lostLines(x.code, all[i + 1]?.code ?? lastCode) : 0]));
+  for (const [x, n] of lost) if (n >= 3) x.head += `, 이 뒤에 ${n}줄을 지우거나 고침`;
+  const events = brief ? all.filter((x) => !x.step || x.stalled >= 180_000 || lost.get(x)! >= 5) : all;
 
   const L: string[] = [];
   const base = retry ? "시험 때 최종 코드" : "";
   L.push(`${h} ${retry ? "시험 뒤 다시 풀기 과정 (시간 제한 없음)" : "풀이 과정 (시간순)"}`);
   if (!retry && p.runCount > runs.length) L.push("", `(코드 실행 ${p.runCount - runs.length}회는 코드를 저장하기 전 버전에서 해서 횟수만 남아 있습니다.)`);
   if (!events.length) L.push("", "코드 실행·제출 기록이 없습니다.");
+  if (events.some((x) => x.step))
+    L.push("", `('중간 기록'은 실행·제출하지 않은 동안 ${brief ? "크게 지우기 직전이나 오래 멈춘 때" : "멈췄다가 다시 쓰거나, 여러 줄을 지우기 직전이거나, 오래 이어서 쓸 때"}의 코드를 자동으로 남긴 것입니다.)`);
 
   const printed = new Map<string, string>(); // 전체를 이미 적은 코드 → 적은 곳
   let prev: { code: string; name: string } | null = null;
@@ -133,7 +168,7 @@ export function processLines(e: Exam, p: ProblemRecord, h: string): string[] {
         wroteFull = true;
       }
     }
-    if (!wroteFull && (!prev || ev.submit)) full(ev.code, ev.name, ev.submit ? "제출한 코드 전체" : "처음 실행한 코드 전체");
+    if (!wroteFull && (!prev || ev.submit)) full(ev.code, ev.name, ev.submit ? "제출한 코드 전체" : ev.step ? "이때 코드 전체" : "처음 실행한 코드 전체");
     prev = { code: ev.code, name: ev.name };
   }
 
@@ -143,6 +178,9 @@ export function processLines(e: Exam, p: ProblemRecord, h: string): string[] {
     if (code.trimEnd() === p.starter.trimEnd()) L.push("", "초기 코드 그대로 (작성한 코드 없음)");
     else if (printed.has(code.trimEnd())) L.push("", `위 '${printed.get(code.trimEnd())}'의 코드가 최종 코드입니다.`);
     else L.push(...fence("cpp", code));
+  } else if (prev && p.code.trimEnd() !== prev.code.trimEnd()) {
+    const d = diffCode(prev.code, p.code);
+    L.push("", `**마지막으로 저장된 코드** — 실행·제출하지 않음. 직전 기록(${prev.name})에서 바뀐 부분:`, ...(d.text ? fence("diff", d.text) : fence("cpp", p.code)));
   }
   return L;
 }

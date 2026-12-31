@@ -93,6 +93,13 @@ export interface RunRecord {
   cases: RunCase[];
 }
 
+/** 실행·제출 사이에 채점기가 자동으로 남긴 코드 */
+export interface StepRecord {
+  at: number; // 이 코드가 된 시각
+  until: number; // 다음에 코드가 바뀐 시각
+  code: string;
+}
+
 export interface ProblemRecord {
   id: string;
   title: string;
@@ -106,6 +113,7 @@ export interface ProblemRecord {
   lastRunWarnings?: string;
   submissions: Submission[];
   runs?: RunRecord[]; // 코드 실행 기록 (시험이 끝난 뒤에만 온다)
+  steps?: StepRecord[]; // 중간 기록 (시험이 끝난 뒤에만 온다)
   custom?: CustomCase[]; // 추가한 테스트 케이스
 }
 

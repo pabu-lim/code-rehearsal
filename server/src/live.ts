@@ -66,9 +66,11 @@ function toLocalClock(e: Exam): Exam {
     problems: e.problems.map((p) => ({
       ...p,
       codeSavedAt: add(p.codeSavedAt),
+      changedAt: p.changedAt === undefined ? undefined : add(p.changedAt),
       firstOpenedAt: add(p.firstOpenedAt),
       submissions: p.submissions.map((s) => ({ ...s, at: add(s.at) })),
       runs: p.runs?.map((r) => ({ ...r, at: add(r.at) })),
+      steps: p.steps?.map((s) => ({ ...s, at: add(s.at), until: add(s.until) })),
     })),
   };
 }

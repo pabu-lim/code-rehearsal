@@ -1,6 +1,6 @@
 // 계정(닉네임) 단위 코치용 종합 리포트: 끝난 시험 전체를 모아 습관·약점을 볼 수 있게 집계한다.
 import { fmtDateTime, fmtDuration, fmtScore, VERDICT_LABEL } from "./format";
-import { processLines, viewedMs, visitFlow } from "./process";
+import { hasProcess, processLines, viewedMs, visitFlow } from "./process";
 import { examTotals, fmtElapsed, problemReport, type ProblemReport } from "./report";
 import type { Exam, ProblemRecord, Verdict } from "./types";
 
@@ -64,7 +64,7 @@ function rowsOf(d: CoachData): Row[] {
         tags: d.tags[`${exam.setId}/${rec.id}`] ?? [],
         pct: rec.maxScore ? (r.score / rec.maxScore) * 100 : 0,
         retry: rs.length ? { best: Math.max(...rs.map((s) => s.score ?? 0)), count: rs.length } : undefined,
-        ...(retry && rp && (rs.length || rp.runs?.length) ? { retryExam: retry, retryRec: rp } : {}),
+        ...(retry && rp && hasProcess(rp) ? { retryExam: retry, retryRec: rp } : {}),
       });
     });
   }
@@ -81,7 +81,7 @@ export function accountMarkdown(d: CoachData): string {
   L.push(`# 모의 코딩테스트 종합 리포트 — ${d.nickname || "(닉네임 없음)"}`);
   L.push("");
   L.push(
-    "> 아래는 제가 C++로 본 모의 코딩테스트(카카오모빌리티 대비) 기록 전체입니다. 문제마다 '풀이 과정'에 코드 실행·제출할 때마다의 코드, 결과, 걸린 시간을 시간순으로 넣었습니다. " +
+    "> 아래는 제가 C++로 본 모의 코딩테스트(카카오모빌리티 대비) 기록 전체입니다. 문제마다 '풀이 과정'에 코드 실행·제출할 때마다의 코드와 결과, 그 사이에 버린 코드와 오래 멈춘 지점을 걸린 시간과 함께 시간순으로 넣었습니다. " +
       "점수·실패 원인·풀이 습관 지표와 함께 이 과정을 따라가며 ① 제 사고 흐름(문제를 어떻게 이해하고 접근하는지, 어디서 막히는지, 틀렸을 때 어떻게 고치는지)에서 반복되는 패턴 " +
       "② 반복되는 코드 습관(좋은 점과 고칠 점) ③ 약한 알고리즘 유형과 자주 하는 실수 ④ 다음 2주 동안 무엇을 어떻게 연습하면 좋을지 구체적으로 조언해 주세요.",
   );
@@ -260,8 +260,8 @@ export function accountMarkdown(d: CoachData): string {
       );
     }
     L.push("");
-    L.push(...processLines(exam, rec, "####"));
-    if (row.retryExam && row.retryRec) L.push("", ...processLines(row.retryExam, row.retryRec, "####"));
+    L.push(...processLines(exam, rec, "####", true));
+    if (row.retryExam && row.retryRec) L.push("", ...processLines(row.retryExam, row.retryRec, "####", true));
   }
   return L.join("\n") + "\n";
 }

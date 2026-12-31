@@ -1,6 +1,6 @@
 // 리포트 계산과 코치용 마크다운
 import { fmtDateTime, fmtDuration, fmtMs, fmtScore, fmtTime, VERDICT_LABEL } from "./format";
-import { pausedWithin, processLines, viewedMs, visitFlow } from "./process";
+import { hasProcess, pausedWithin, processLines, viewedMs, visitFlow } from "./process";
 import type { CaseResult, Exam, ProblemRecord, Submission } from "./types";
 
 export interface ProblemReport {
@@ -64,7 +64,7 @@ export function toMarkdown(e: Exam, retry: Exam | null = null): string {
   L.push(`# 모의 코딩테스트 리포트 — ${e.setName}`);
   L.push("");
   L.push(
-    "> 아래는 제가 C++로 본 모의 코딩테스트 기록입니다. 문제마다 '풀이 과정'에 코드 실행·제출할 때마다의 코드, 결과, 걸린 시간을 시간순으로 넣었습니다. " +
+    "> 아래는 제가 C++로 본 모의 코딩테스트 기록입니다. 문제마다 '풀이 과정'에 코드 실행·제출할 때마다의 코드와 결과, 그 사이에 쓰다 멈추거나 지운 중간 코드를 걸린 시간과 함께 시간순으로 넣었습니다. " +
       "이 과정을 따라가며 ① 제가 문제를 어떻게 이해하고 접근했는지 ② 어디서 막히거나 잘못 짚었고 그때 무엇을 확인했어야 하는지 ③ 고치는 방식(디버깅 습관)과 시간 배분에서 바꿀 점을 조언해 주세요.",
   );
   L.push("");
@@ -146,7 +146,7 @@ export function toMarkdown(e: Exam, retry: Exam | null = null): string {
       L.push("", "없음");
     }
     const rp = retry?.problems.find((x) => x.id === p.id);
-    if (retry && rp && (rp.submissions.length || rp.runs?.length)) L.push("", ...processLines(retry, rp, "###"));
+    if (retry && rp && hasProcess(rp)) L.push("", ...processLines(retry, rp, "###"));
   });
   return L.join("\n") + "\n";
 }

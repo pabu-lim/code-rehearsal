@@ -10,6 +10,7 @@ import { display, parseJson } from "./judge/json.ts";
 import { checkValue } from "./judge/types.ts";
 import { getMeta, isTaken } from "./liveState.ts";
 import { loadSet, type Problem, type ProblemSet } from "./problems.ts";
+import { noteStep, type StepRecord } from "./steps.ts";
 
 export type Mode = "real" | "practice";
 
@@ -51,11 +52,13 @@ export interface ProblemRecord {
   starter: string;
   code: string;
   codeSavedAt: number;
+  changedAt?: number; // 코드가 마지막으로 바뀐 시각 (codeSavedAt은 같은 코드를 다시 저장해도 바뀐다)
   firstOpenedAt: number | null;
   runCount: number;
   lastRunWarnings: string;
   submissions: Submission[];
   runs?: RunRecord[]; // 코드 실행할 때마다의 코드와 결과 (이 기능을 넣기 전 기록에는 없음)
+  steps?: StepRecord[]; // 실행·제출 사이의 중간 기록 (자동)
   custom?: CustomCase[]; // 추가한 테스트 케이스 (다른 기기에서 이어서 풀 때도 쓰도록)
 }
 export interface Exam {
@@ -267,6 +270,10 @@ export function saveCode(id: string, pid: string, code: string, at: number): Exa
   const r = rec(e, pid);
   if (at >= r.codeSavedAt) {
     const changed = r.code !== code;
+    if (changed) {
+      noteStep(r, code, at, r.firstOpenedAt ?? e.startedAt);
+      r.changedAt = at;
+    }
     r.code = code;
     r.codeSavedAt = at;
     save(e);
@@ -556,6 +563,7 @@ export function publicExam(e: Exam) {
       ...p,
       lastRunWarnings: done ? p.lastRunWarnings : undefined,
       runs: done ? p.runs : undefined,
+      steps: done ? p.steps : undefined,
       submissions: p.submissions.map((s) => {
         if (done) return s;
         if (e.mode === "real") return { at: s.at, auto: s.auto };

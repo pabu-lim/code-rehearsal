@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { Markdown } from "../components/Markdown";
 import { caseLine, fmtDateTime, fmtDuration, fmtScore, fmtTime } from "../format";
+import { stalledMs } from "../process";
 import { downloadMarkdown, examTotals, fmtElapsed, pauseSummary, toMarkdown } from "../report";
 import type { Exam } from "../types";
 
@@ -182,6 +183,27 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
                 ))}
               </ul>
             </>
+          )}
+
+          {!!r.rec.steps?.length && (
+            <details>
+              <summary>중간 기록 {r.rec.steps.length}개 (실행·제출하지 않은 동안 자동 저장, 코치용 복사에 포함)</summary>
+              <ul className="subs">
+                {r.rec.steps.map((s, k) => {
+                  const stalled = stalledMs(exam, r.rec.id, s);
+                  return (
+                    <li key={k}>
+                      {fmtTime(s.at)}
+                      {stalled > 0 && ` — ${fmtDuration(stalled)} 동안 멈춤`}
+                      <details>
+                        <summary>이때 코드</summary>
+                        <pre className="mono box">{s.code}</pre>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
           )}
 
           {r.final?.compile && !r.final.compile.ok ? (
