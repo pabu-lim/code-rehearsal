@@ -7,7 +7,10 @@ export interface ProblemReport {
   rec: ProblemRecord;
   final: Submission | undefined;
   score: number;
-  elapsedMs: number | null; // 처음 연 시각 → 마지막 제출
+  // 이 문제를 화면에 띄워 두고 푼 시간의 합 (다른 문제를 본 시간과 일시정지 제외). 문제들의 합 = 사용 시간
+  elapsedMs: number | null;
+  // 문제를 오간 기록이 없는 예전 시험: 처음 연 시각 → 마지막 제출. 다른 문제를 푼 시간도 들어 있어 '최대' 값이다
+  elapsedMaxMs: number | null;
   failed: { n: number; c: CaseResult }[]; // n: 테스트 번호(1부터)
   warnings: string;
 }
@@ -17,15 +20,23 @@ export function pauseSummary(e: Exam): string {
   return n ? `일시정지 ${n}회(총 ${fmtDuration(e.pausedMs ?? pausedWithin(e, e.startedAt, e.endedAt ?? Date.now()))})` : "";
 }
 
-export function problemReport(p: ProblemRecord, e?: Exam): ProblemReport {
+/** "52분 26초". 예전 시험이라 정확히 알 수 없으면 "최대 2시간 14분" */
+export function fmtElapsed(r: ProblemReport): string {
+  if (r.elapsedMs !== null) return r.elapsedMs > 0 ? fmtDuration(r.elapsedMs) : "-";
+  return r.elapsedMaxMs !== null ? `최대 ${fmtDuration(r.elapsedMaxMs)}` : "-";
+}
+
+export function problemReport(p: ProblemRecord, e: Exam): ProblemReport {
   const final = p.submissions.at(-1);
+  // 브라우저를 닫아 둔 채 시간이 끝나면 자동 제출은 나중에 다시 열었을 때 기록되므로, 시험이 끝난 시각까지만 센다
+  const finalAt = final && Math.min(final.at, e.endedAt ?? final.at);
   const failed = (final?.cases ?? []).map((c, i) => ({ n: i + 1, c })).filter((x) => x.c.verdict !== "pass");
   return {
     rec: p,
     final,
     score: final?.score ?? 0,
-    // 일시정지한 시간은 뺀다
-    elapsedMs: p.firstOpenedAt && final ? final.at - p.firstOpenedAt - (e ? pausedWithin(e, p.firstOpenedAt, final.at) : 0) : null,
+    elapsedMs: viewedMs(e, p.id),
+    elapsedMaxMs: p.firstOpenedAt && finalAt ? finalAt - p.firstOpenedAt - pausedWithin(e, p.firstOpenedAt, finalAt) : null,
     failed,
     warnings: (final?.compile?.ok ? final.compile.warnings : p.lastRunWarnings) || "",
   };
@@ -76,7 +87,7 @@ export function toMarkdown(e: Exam, retry: Exam | null = null): string {
   L.push("|---|---|---|---|---|");
   t.reports.forEach((r, i) => {
     L.push(
-      `| ${i + 1}. ${r.rec.title} | ${fmtScore(r.score)} / ${fmtScore(r.rec.maxScore)} | ${r.elapsedMs === null ? "-" : fmtDuration(r.elapsedMs)} | ${r.rec.runCount}회 | ${r.rec.submissions.length}회 |`,
+      `| ${i + 1}. ${r.rec.title} | ${fmtScore(r.score)} / ${fmtScore(r.rec.maxScore)} | ${fmtElapsed(r)} | ${r.rec.runCount}회 | ${r.rec.submissions.length}회 |`,
     );
   });
 
@@ -86,9 +97,11 @@ export function toMarkdown(e: Exam, retry: Exam | null = null): string {
     L.push(`## 문제 ${i + 1}. ${p.title} — ${fmtScore(r.score)} / ${fmtScore(p.maxScore)}`);
     L.push("");
     L.push(`- 처음 연 시각: ${p.firstOpenedAt ? fmtTime(p.firstOpenedAt) : "열지 않음"}`);
-    L.push(`- 걸린 시간(처음 연 시각 → 마지막 제출): ${r.elapsedMs === null ? "-" : fmtDuration(r.elapsedMs)}`);
-    const viewed = viewedMs(e, p.id);
-    if (viewed !== null) L.push(`- 이 문제를 화면에 띄워 둔 시간: ${fmtDuration(viewed)}`);
+    L.push(
+      r.elapsedMs !== null
+        ? `- 걸린 시간(이 문제를 띄워 두고 푼 시간의 합, 다른 문제·일시정지 제외): ${fmtElapsed(r)}`
+        : `- 걸린 시간(처음 연 시각 → 마지막 제출, 그 사이 다른 문제를 푼 시간도 포함): ${fmtElapsed(r)}`,
+    );
     L.push(`- 코드 실행 ${p.runCount}회, 제출 ${p.submissions.length}회`);
     L.push("");
     L.push("### 문제 지문");

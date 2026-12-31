@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { Markdown } from "../components/Markdown";
 import { caseLine, fmtDateTime, fmtDuration, fmtScore, fmtTime } from "../format";
-import { downloadMarkdown, examTotals, pauseSummary, toMarkdown } from "../report";
+import { downloadMarkdown, examTotals, fmtElapsed, pauseSummary, toMarkdown } from "../report";
 import type { Exam } from "../types";
 
 export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
@@ -129,7 +129,9 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
               <td className={r.score >= r.rec.maxScore ? "pass" : r.score > 0 ? "" : "fail"}>
                 {fmtScore(r.score)} / {fmtScore(r.rec.maxScore)}
               </td>
-              <td>{r.elapsedMs === null ? "-" : fmtDuration(r.elapsedMs)}</td>
+              <td title={r.elapsedMs !== null ? "이 문제를 띄워 두고 푼 시간의 합 (다른 문제·일시정지 제외)" : "처음 연 뒤 마지막 제출까지 (다른 문제를 푼 시간도 포함)"}>
+                {fmtElapsed(r)}
+              </td>
               <td>{r.rec.runCount}회</td>
               <td>{r.rec.submissions.length}회</td>
             </tr>
@@ -150,7 +152,7 @@ export function ReportPage({ id, onHome }: { id: string; onHome: () => void }) {
           </h2>
           <div className="facts">
             <span>처음 연 시각 {r.rec.firstOpenedAt ? fmtTime(r.rec.firstOpenedAt) : "-"}</span>
-            <span>걸린 시간 {r.elapsedMs === null ? "-" : fmtDuration(r.elapsedMs)}</span>
+            <span>걸린 시간 {fmtElapsed(r)}</span>
             <span>코드 실행 {r.rec.runCount}회</span>
             <span>제출 {r.rec.submissions.length}회</span>
           </div>

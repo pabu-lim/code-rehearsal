@@ -756,6 +756,8 @@ table.score-table {
   align-items: center;
 }
 .big-score {
+  flex: none;
+  white-space: nowrap;
   font-size: 40px;
   font-weight: 800;
 }

@@ -31,7 +31,7 @@ export function visitFlow(e: Exam): string {
   const last = e.endedAt ?? Date.now();
   const steps: { pid: string; ms: number }[] = [];
   v.forEach((x, i) => {
-    const end = v[i + 1]?.at ?? last;
+    const end = Math.min(v[i + 1]?.at ?? last, last);
     const ms = end - x.at - pausedWithin(e, x.at, end);
     if (ms < 3000) return;
     const prev = steps.at(-1);

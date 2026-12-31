@@ -1,7 +1,7 @@
 // 계정(닉네임) 단위 코치용 종합 리포트: 끝난 시험 전체를 모아 습관·약점을 볼 수 있게 집계한다.
 import { fmtDateTime, fmtDuration, fmtScore, VERDICT_LABEL } from "./format";
-import { pausedWithin, processLines, viewedMs, visitFlow } from "./process";
-import { examTotals, problemReport, type ProblemReport } from "./report";
+import { processLines, viewedMs, visitFlow } from "./process";
+import { examTotals, fmtElapsed, problemReport, type ProblemReport } from "./report";
 import type { Exam, ProblemRecord, Verdict } from "./types";
 
 export interface CoachData {
@@ -162,7 +162,7 @@ export function accountMarkdown(d: CoachData): string {
   [...byNo.entries()]
     .sort((a, b) => a[0] - b[0])
     .forEach(([no, rs]) => {
-      const times = rs.map((r) => r.r.elapsedMs).filter((x): x is number => x !== null);
+      const times = rs.map((r) => r.r.elapsedMs).filter((x): x is number => x !== null && x > 0); // 시간을 정확히 아는 시험만
       L.push(`| ${no}번 | ${rs.length} | ${pct(avg(rs.map((r) => r.pct)))} | ${times.length ? fmtDuration(avg(times)) : "-"} |`);
     });
   L.push("");
@@ -199,8 +199,8 @@ export function accountMarkdown(d: CoachData): string {
   // ---------- 풀이 습관 ----------
   const submitted = rows.filter((r) => r.rec.submissions.length > 0);
   const firstSubmitMs = submitted
-    .filter((r) => r.rec.firstOpenedAt)
-    .map((r) => r.rec.submissions[0].at - r.rec.firstOpenedAt! - pausedWithin(r.exam, r.rec.firstOpenedAt!, r.rec.submissions[0].at));
+    .map((r) => viewedMs(r.exam, r.rec.id, Math.min(r.rec.submissions[0].at, r.exam.endedAt ?? Infinity)))
+    .filter((x): x is number => x !== null);
   const noRun = submitted.filter((r) => r.rec.runCount === 0).length;
   const autoOnly = rows.filter((r) => r.rec.submissions.length > 0 && r.rec.submissions.every((s) => s.auto)).length;
   const dropped = rows.filter((r) => {
@@ -217,7 +217,7 @@ export function accountMarkdown(d: CoachData): string {
   L.push(`- 문제당 평균 코드 실행 ${avg(rows.map((r) => r.rec.runCount)).toFixed(1)}회, 평균 제출 ${avg(rows.map((r) => r.rec.submissions.length)).toFixed(1)}회`);
   L.push(`- 코드 실행(입출력 예 확인) 없이 바로 제출한 문제: ${noRun}개 / 제출한 ${submitted.length}개`);
   L.push(`- 직접 제출하지 않아 시험 종료 때 자동 제출된 문제: ${autoOnly}개`);
-  L.push(`- 처음 연 뒤 첫 제출까지 평균: ${firstSubmitMs.length ? fmtDuration(avg(firstSubmitMs)) : "-"}`);
+  L.push(`- 문제마다 첫 제출까지 푼 시간 평균(다른 문제·일시정지 제외): ${firstSubmitMs.length ? fmtDuration(avg(firstSubmitMs)) : "-"}`);
   L.push(`- 여러 번 제출해 점수가 오른 문제 ${improved}개, 마지막 제출이 이전 최고점보다 낮은 문제 ${dropped}개 (실전은 마지막 제출이 최종)`);
   L.push(`- 시험 시간 사용률 평균 ${pct(timeRatio)}, 시간 종료로 끝난 시험 ${exams.filter((e) => e.endReason === "timeout").length}회`);
   L.push("");
@@ -233,8 +233,7 @@ export function accountMarkdown(d: CoachData): string {
     L.push("");
     if (row.tags.length) L.push(`- 유형: ${row.tags.join(", ")}`);
     const flow = rec.submissions.map((s) => (s.compile && !s.compile.ok ? "컴파일 에러" : fmtScore(s.score ?? 0)) + (s.auto ? "(자동)" : "")).join(" → ");
-    const viewed = viewedMs(exam, rec.id);
-    L.push(`- 걸린 시간 ${r.elapsedMs === null ? "-" : fmtDuration(r.elapsedMs)}${viewed !== null ? ` (화면에 띄워 둔 시간 ${fmtDuration(viewed)})` : ""}, 코드 실행 ${rec.runCount}회, 제출 ${rec.submissions.length}회${flow ? ` (점수 흐름: ${flow})` : ""}`);
+    L.push(`- 걸린 시간 ${fmtElapsed(r)}, 코드 실행 ${rec.runCount}회, 제출 ${rec.submissions.length}회${flow ? ` (점수 흐름: ${flow})` : ""}`);
     if (r.final?.compile && !r.final.compile.ok) {
       L.push(`- 최종 제출 컴파일 에러: \`${clip(r.final.compile.message, 300)}\``);
     } else if (r.failed.length) {
