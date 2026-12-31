@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import { clockNow } from "./clock.ts";
 import { config, ROOT } from "./config.ts";
 import type { Exam } from "./exams.ts";
 import { deviceId } from "./liveState.ts";
@@ -43,7 +44,7 @@ export function setNickname(nick: string) {
 // ---------- 상태 ----------
 export const status = { lastOkAt: 0, lastError: "" };
 const ok = () => {
-  status.lastOkAt = Date.now();
+  status.lastOkAt = clockNow();
   status.lastError = "";
 };
 
@@ -149,15 +150,15 @@ export async function pushExam(nick: string, exam: Exam, cond?: { updateTime: st
     durationMs: int(e.durationMs),
     score: dbl(e.endedAt !== null ? scoreOf(e) : null),
     maxScore: dbl(e.problems.reduce((a, p) => a + p.maxScore, 0)),
-    updatedAt: int(Date.now()),
+    updatedAt: int(clockNow()),
     data: { bytesValue: pack(e).toString("base64") },
   };
   const name = `projects/${syncConfig()?.projectId}/databases/(default)/documents/users/${nick}/exams/${e.id}`;
-  const t0 = Date.now();
+  const t0 = clockNow();
   const d = (await fsCall("POST", ":commit", [], {
     writes: [{ update: { name, fields }, ...(cond ? { currentDocument: cond } : {}) }],
   })) as { writeResults?: { updateTime?: string }[]; commitTime?: string };
-  noteServerTime(d.commitTime, t0, Date.now());
+  noteServerTime(d.commitTime, t0, clockNow());
   ok();
   return d.writeResults?.[0]?.updateTime ?? d.commitTime ?? "";
 }
@@ -224,7 +225,7 @@ export async function getRemote(nick: string, id: string): Promise<RemoteDoc | n
 
 /** 이 닉네임의 진행 중인 시험 (id와 수정 시각만) */
 export async function listLive(nick: string): Promise<{ id: string; updateTime: string }[]> {
-  const t0 = Date.now();
+  const t0 = clockNow();
   const rows = (await fsCall("POST", `users/${encodeURIComponent(nick)}:runQuery`, [], {
     structuredQuery: {
       from: [{ collectionId: "exams" }],
@@ -233,7 +234,7 @@ export async function listLive(nick: string): Promise<{ id: string; updateTime: 
       limit: 20,
     },
   })) as unknown as { document?: { name: string; updateTime: string }; readTime?: string }[] | null;
-  noteServerTime(rows?.find((r) => r.readTime)?.readTime, t0, Date.now());
+  noteServerTime(rows?.find((r) => r.readTime)?.readTime, t0, clockNow());
   ok();
   return (rows ?? []).flatMap((r) =>
     r.document ? [{ id: decodeURIComponent(r.document.name.split("/").pop() ?? ""), updateTime: r.document.updateTime }] : [],

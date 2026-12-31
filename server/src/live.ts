@@ -7,6 +7,7 @@
 // - 이 PC에만 있던 변경이 밀려날 때는 ~/.code-rehearsal/backup/ 에 남겨 둔다.
 import fs from "node:fs";
 import path from "node:path";
+import { clockNow } from "./clock.ts";
 import { config } from "./config.ts";
 import {
   activeExam,
@@ -75,7 +76,7 @@ function toLocalClock(e: Exam): Exam {
 function backup(e: Exam) {
   const dir = path.join(config.dataDir, "backup");
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `${e.id}-${Date.now()}.json`), JSON.stringify(e));
+  fs.writeFileSync(path.join(dir, `${e.id}-${clockNow()}.json`), JSON.stringify(e));
 }
 
 /** 클라우드 문서가 내가 아는 것과 다를 때: 담당 기기를 보고 이 PC 사본을 맞춘다 */
@@ -130,7 +131,7 @@ let pulling: Promise<void> | null = null;
 let lastPullAt = 0;
 function pull(): Promise<void> {
   pulling ??= serial(pullNow)
-    .then(() => void (lastPullAt = Date.now()))
+    .then(() => void (lastPullAt = clockNow()))
     .finally(() => (pulling = null));
   return pulling;
 }
@@ -139,7 +140,7 @@ const WAIT_MS = 4000; // 화면이 기다리는 최대 시간. 넘으면 이 PC 
 /** 클라우드와 맞춰 본다. 연결되지 않으면 false (이 PC 기록만으로 계속할 수 있게 오류를 던지지 않음) */
 export async function check(minGapMs = 0): Promise<boolean> {
   if (!syncOn()) return false;
-  if (Date.now() - lastPullAt < minGapMs) return true;
+  if (clockNow() - lastPullAt < minGapMs) return true;
   let timer: NodeJS.Timeout | undefined;
   try {
     return await Promise.race([
@@ -165,7 +166,7 @@ const seq = new Map<string, number>();
 const dirtySince = new Map<string, number>();
 
 function schedule(id: string, delay: number) {
-  const due = Date.now() + delay;
+  const due = clockNow() + delay;
   const cur = timers.get(id);
   if (cur && cur.due <= due) return;
   clearTimeout(cur?.timer);
@@ -184,9 +185,9 @@ export function touch(id: string, urgent: boolean) {
   const e = tryLoad(id);
   if (!e || !inProgress(e) || !ownedByNick(e) || isTaken(id)) return;
   seq.set(id, (seq.get(id) ?? 0) + 1);
-  if (!dirtySince.has(id)) dirtySince.set(id, Date.now());
+  if (!dirtySince.has(id)) dirtySince.set(id, clockNow());
   if (!getMeta(id).dirty) setMeta(id, { dirty: true });
-  schedule(id, urgent ? URGENT_MS : Math.max(CODE_MS, (lastPush.get(id) ?? 0) + GAP_MS - Date.now()));
+  schedule(id, urgent ? URGENT_MS : Math.max(CODE_MS, (lastPush.get(id) ?? 0) + GAP_MS - clockNow()));
 }
 hooks.changed = touch;
 
@@ -205,9 +206,9 @@ async function pushLive(id: string): Promise<void> {
         const { updateTime } = getMeta(id);
         try {
           const t = await pushExam(getNickname(), e, updateTime ? { updateTime } : { exists: false });
-          lastPush.set(id, Date.now());
+          lastPush.set(id, clockNow());
           const clean = (seq.get(id) ?? 0) === at;
-          setMeta(id, { updateTime: t, savedAt: Date.now(), dirty: !clean });
+          setMeta(id, { updateTime: t, savedAt: clockNow(), dirty: !clean });
           if (clean) dirtySince.delete(id);
           return;
         } catch (err) {
@@ -279,7 +280,7 @@ export function takeover(id: string): Promise<Exam> {
           return loadExam(id);
         }
         checkSet(doc.exam);
-        const now = Date.now();
+        const now = clockNow();
         const e = toLocalClock(doc.exam);
         const next: Exam = {
           ...e,
@@ -292,9 +293,9 @@ export function takeover(id: string): Promise<Exam> {
         try {
           const updateTime = await pushExam(nick, next, { updateTime: doc.updateTime });
           save(next);
-          setMeta(id, { updateTime, taken: false, dirty: false, savedAt: Date.now() });
+          setMeta(id, { updateTime, taken: false, dirty: false, savedAt: clockNow() });
           dirtySince.delete(id);
-          lastPush.set(id, Date.now());
+          lastPush.set(id, clockNow());
           return next;
         } catch (err) {
           if (!(err instanceof ConflictError)) throw err; // 원래 기기가 방금 저장함 → 새 내용으로 다시
@@ -352,7 +353,7 @@ export async function liveStatus(id: string) {
   const since = dirtySince.get(id);
   return {
     state: !e || e.endedAt !== null ? ("ended" as const) : isTaken(id) ? ("taken" as const) : ("mine" as const),
-    unsavedMs: syncOn() && since !== undefined ? Date.now() - since : 0,
+    unsavedMs: syncOn() && since !== undefined ? clockNow() - since : 0,
   };
 }
 

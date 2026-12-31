@@ -9,12 +9,15 @@ export class ApiError extends Error {
   }
 }
 
+/** 채점기(WSL)의 시계는 절전 뒤에 틀릴 수 있어, 요청마다 이 PC(브라우저)의 시각을 알려 준다 */
+const clock = () => ({ "x-now": String(Date.now()) });
+
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, {
       method,
-      headers: method === "GET" ? {} : { "content-type": "application/json", "x-code-rehearsal": "1" },
+      headers: { ...clock(), ...(method === "GET" ? {} : { "content-type": "application/json", "x-code-rehearsal": "1" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -61,7 +64,7 @@ export const api = {
     void fetch(`/api/exams/${id}/code`, {
       method: "POST",
       keepalive: true,
-      headers: { "content-type": "application/json", "x-code-rehearsal": "1" },
+      headers: { ...clock(), "content-type": "application/json", "x-code-rehearsal": "1" },
       body: JSON.stringify({ problemId, code, at, leaving: true }),
     }).catch(() => undefined);
   },

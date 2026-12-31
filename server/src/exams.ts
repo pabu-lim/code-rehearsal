@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { clockNow } from "./clock.ts";
 import { config } from "./config.ts";
 import { starterCode } from "./judge/codegen.ts";
 import { judge, type CaseResult, type CompileResult } from "./judge/engine.ts";
@@ -131,13 +132,13 @@ export class HttpError extends Error {
 }
 
 /** now까지 일시정지했던 시간의 합 */
-export function pausedMs(e: Exam, now = Date.now()): number {
+export function pausedMs(e: Exam, now = clockNow()): number {
   return (e.pauses ?? []).reduce((a, p) => a + Math.max(0, Math.min(p.end ?? now, now) - p.start), 0);
 }
 export const isPaused = (e: Exam) => (e.pauses ?? []).some((p) => p.end === null);
 /** 시험이 끝나는 시각 (일시정지한 시간만큼 뒤로 밀림. 일시정지 중이면 지금 재개한다고 보고 계산) */
 export const isRetry = (e: Exam) => !!e.retryOf;
-export const deadline = (e: Exam, now = Date.now()) =>
+export const deadline = (e: Exam, now = clockNow()) =>
   isRetry(e) ? Number.MAX_SAFE_INTEGER : e.startedAt + e.durationMs + pausedMs(e, now);
 
 // 문제 세트 캐시 (파일이 바뀌면 서버 재시작 없이 다시 읽도록 매번 읽는다 — 작으므로 충분히 빠름)
@@ -157,7 +158,7 @@ export function createExam(setId: string, mode: Mode, flags: string, durationMin
   const cur = activeExam();
   if (cur && !isTaken(cur.id)) throw new HttpError(409, "진행 중인 시험이 있습니다. 먼저 종료하세요.");
   const set = loadSet(setId);
-  const now = Date.now();
+  const now = clockNow();
   const e: Exam = {
     id: new Date(now).toISOString().replace(/[-:T]/g, "").slice(0, 14) + "-" + crypto.randomBytes(3).toString("hex"),
     setId,
@@ -207,7 +208,7 @@ function assertOpen(e: Exam, grace = 0) {
   assertMine(e.id);
   if (e.endedAt !== null) throw new HttpError(409, "이미 종료된 시험입니다");
   if (isPaused(e)) throw new HttpError(409, "일시정지 중입니다. [계속하기]를 누른 뒤 다시 시도하세요.");
-  if (Date.now() > deadline(e) + grace) throw new HttpError(409, "시험 시간이 끝났습니다");
+  if (clockNow() > deadline(e) + grace) throw new HttpError(409, "시험 시간이 끝났습니다");
 }
 
 export function pauseExam(id: string): Exam {
@@ -215,9 +216,9 @@ export function pauseExam(id: string): Exam {
   if (isRetry(e)) throw new HttpError(409, "다시 풀기에는 시간 제한이 없습니다");
   assertMine(id);
   if (e.endedAt !== null) throw new HttpError(409, "이미 종료된 시험입니다");
-  if (Date.now() > deadline(e)) throw new HttpError(409, "시험 시간이 끝났습니다");
+  if (clockNow() > deadline(e)) throw new HttpError(409, "시험 시간이 끝났습니다");
   if (!isPaused(e)) {
-    e.pauses = [...(e.pauses ?? []), { start: Date.now(), end: null }];
+    e.pauses = [...(e.pauses ?? []), { start: clockNow(), end: null }];
     save(e);
     hooks.changed(id, true);
   }
@@ -230,7 +231,7 @@ export function resumeExam(id: string): Exam {
   if (e.endedAt !== null) throw new HttpError(409, "이미 종료된 시험입니다");
   const p = (e.pauses ?? []).find((x) => x.end === null);
   if (p) {
-    p.end = Date.now();
+    p.end = clockNow();
     save(e);
     hooks.changed(id, true);
   }
@@ -242,7 +243,7 @@ export function markOpened(id: string, pid: string): Exam {
   const r = rec(e, pid);
   if (e.endedAt !== null) return e;
   assertMine(id);
-  const now = Date.now();
+  const now = clockNow();
   let changed = false;
   if (r.firstOpenedAt === null) {
     r.firstOpenedAt = now;
@@ -334,7 +335,7 @@ export async function runInExam(id: string, pid: string, code: string, custom: C
   const pr = rec(e2, pid);
   pr.runCount++;
   pr.code = code;
-  pr.codeSavedAt = Date.now();
+  pr.codeSavedAt = clockNow();
   pr.lastRunWarnings = r.compile.warnings;
   const short = (x: string | undefined, n = 500) => (x === undefined ? undefined : x.length > n ? `${x.slice(0, n)} …(전체 ${x.length.toLocaleString()}자 중 일부)` : x);
   (pr.runs ??= []).push({
@@ -385,7 +386,7 @@ async function grade(e: Exam, pid: string, code: string, auto: boolean): Promise
   const passed = r.results.filter((c) => c.verdict === "pass").length;
   const total = p.hidden.length;
   return {
-    at: Date.now(),
+    at: clockNow(),
     code,
     flags: e.flags,
     auto,
@@ -411,7 +412,7 @@ export async function submit(id: string, pid: string, code: string) {
   const pr = rec(e2, pid);
   pr.submissions.push(sub);
   pr.code = code;
-  pr.codeSavedAt = Date.now();
+  pr.codeSavedAt = clockNow();
   save(e2);
   hooks.changed(id, true);
   if (e2.mode === "real") return { mode: "real" as const, at: sub.at };
@@ -451,7 +452,7 @@ export function finishExam(id: string, codes: Record<string, string>, reason: "m
     const e = loadExam(id);
     if (e.endedAt !== null) return e;
     assertMine(id);
-    const now = Date.now();
+    const now = clockNow();
     for (const p of e.pauses ?? []) if (p.end === null) p.end = now;
     for (const pr of e.problems) {
       const c = codes[pr.id];
@@ -478,7 +479,7 @@ export function finishExam(id: string, codes: Record<string, string>, reason: "m
 }
 
 /** 제한 시간이 graceMs 넘게 지났는데 아직 종료되지 않은 시험인지 (브라우저를 닫아 둔 경우) */
-export const isExpired = (e: Exam, graceMs = 5_000) => e.endedAt === null && !isPaused(e) && Date.now() > deadline(e) + graceMs;
+export const isExpired = (e: Exam, graceMs = 5_000) => e.endedAt === null && !isPaused(e) && clockNow() > deadline(e) + graceMs;
 
 export function deleteExam(id: string) {
   const e = loadExam(id);
@@ -505,7 +506,7 @@ export function createRetry(orig: Exam): Exam {
   if (isRetry(orig)) return orig;
   const id = retryId(orig.id);
   if (fs.existsSync(path.join(dir(), `${id}.json`))) return loadExam(id);
-  const now = Date.now();
+  const now = clockNow();
   const e: Exam = {
     id,
     setId: orig.setId,
@@ -545,12 +546,12 @@ export function publicExam(e: Exam) {
   const done = e.endedAt !== null || isRetry(e);
   return {
     ...e,
-    serverNow: Date.now(),
+    serverNow: clockNow(),
     deadline: deadline(e),
     paused: isPaused(e),
     elsewhere: e.endedAt === null && isTaken(e.id), // 다른 기기에서 진행 중
     savedAt: getMeta(e.id).savedAt,
-    pausedMs: pausedMs(e, e.endedAt ?? Date.now()),
+    pausedMs: pausedMs(e, e.endedAt ?? clockNow()),
     problems: e.problems.map((p) => ({
       ...p,
       lastRunWarnings: done ? p.lastRunWarnings : undefined,

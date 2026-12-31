@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { clockNow, syncClock } from "./clock.ts";
 import { config, INSTALLED_RUNBOX, ROOT } from "./config.ts";
 import {
   activeExam,
@@ -242,7 +243,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
   const body = m === "GET" ? {} : await readBody(req);
 
   if (m === "GET" && parts[0] === "health") {
-    return send(res, 200, { ok: true, now: Date.now(), version: VERSION, runbox: RUNBOX });
+    return send(res, 200, { ok: true, now: clockNow(), version: VERSION, runbox: RUNBOX });
   }
   if (m === "GET" && parts[0] === "progress") return send(res, 200, progress());
   if (m === "GET" && parts[0] === "sets" && parts.length === 1) {
@@ -373,7 +374,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
       return send(res, 200, { ok: true });
     }
     if (m === "POST" && parts[2] === "code") {
-      saveCode(id, str(body.problemId, "problemId"), str(body.code, "code"), Number(body.at) || Date.now());
+      saveCode(id, str(body.problemId, "problemId"), str(body.code, "code"), Number(body.at) || clockNow());
       if (body.leaving === true) hurry(id);
       return send(res, 200, { ok: true });
     }
@@ -432,6 +433,7 @@ export function createServer() {
           return;
         }
       }
+      syncClock(req.headers["x-now"]);
       try {
         await api(req, res, url);
       } catch (e) {
