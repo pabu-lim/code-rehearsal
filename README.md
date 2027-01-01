@@ -36,7 +36,7 @@
 4. 재부팅 후 자동으로 뜨는 Ubuntu 창(안 뜨면 시작 메뉴에서 "Ubuntu" 실행)에서 **사용자 이름과 비밀번호**를 정합니다.
    - 비밀번호는 입력해도 화면에 표시되지 않는 게 정상입니다. 이 비밀번호는 아래 설치 중 한 번 더 물어봅니다.
 
-> 이미 WSL이 있다면 PowerShell에서 `wsl -l -v`로 Ubuntu가 있는지 확인하고, 있으면 1-2로 넘어가세요.
+> 이미 WSL이 있다면 PowerShell에서 `wsl -l -v`로 Ubuntu가 있는지 확인하고, 있으면 1-2로 넘어가세요. Ubuntu 20.04 이상이면 그대로 쓸 수 있고, `VERSION` 칸이 1이면 `wsl --set-version Ubuntu 2`로 먼저 바꾸세요.
 
 ### 1-2. 코드 리허설 설치 — PC당 한 번
 
@@ -342,6 +342,9 @@ git add problems && git commit -m "문제 추가" && git push  # 다른 PC에도
 | 포트 7878을 다른 프로그램이 사용 중 | `CR_PORT=7979 ~/code-rehearsal/scripts/start.sh` 후 `http://localhost:7979` |
 | `git pull 실패` 안내 | 인터넷 연결 확인. PC에서 문제 파일을 고쳤다면 `git status`로 확인 후 commit/push 하거나 `git stash` |
 | "클라우드 동기화 실패: … PERMISSION_DENIED" | 4-1의 3번(규칙 게시)을 확인. 프로젝트 ID 오타 확인 |
+| 설치 3/6에서 `'__SNR_openat2' undeclared` (Ubuntu 20.04) | 고쳐진 버전을 받아 다시 설치: `wsl -d Ubuntu -- bash -lc "cd ~/code-rehearsal && git pull && ./scripts/install.sh"` |
+| `destination path … already exists` (다시 설치할 때) | 이미 받아 둔 것이므로 `git clone` 대신 바로 위 명령을 사용 |
+| 설치할 때 "WSL 1로 설치되어 있어" 안내 | PowerShell에서 `wsl --set-version Ubuntu 2` 실행 후 다시 설치 |
 | 설치 중 자체 점검 실패 | `/tmp/code-rehearsal-check.log` 내용을 Claude에게 보여 주세요 |
 
 ## 9. 개발 (화면이나 채점기를 고칠 때)

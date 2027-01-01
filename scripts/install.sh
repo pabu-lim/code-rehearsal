@@ -18,6 +18,20 @@ done
 say() { printf '\n\033[1;34m▶ %s\033[0m\n' "$*"; }
 if [ "$(id -u)" -eq 0 ]; then SUDO=""; else SUDO="sudo"; fi
 
+# WSL 1의 커널 이름은 "4.4.0-19041-Microsoft", WSL 2는 "5.15…-microsoft-standard-WSL2"
+# WSL 1에는 제출 코드를 격리하는 기능(seccomp 필터)이 없어 채점할 수 없다
+case "$(uname -r)" in
+  *Microsoft*)
+    D="${WSL_DISTRO_NAME:-Ubuntu}"
+    echo "⚠ 이 Ubuntu는 WSL 1로 설치되어 있어 채점기를 쓸 수 없습니다. WSL 2로 바꿔야 합니다."
+    echo "  1) PowerShell에서 실행 (몇 분 걸리고, Ubuntu 안의 파일은 그대로 남습니다):"
+    echo "       wsl --set-version $D 2"
+    echo "  2) 끝나면 다시 설치:"
+    echo "       wsl -d $D -- bash -lc \"$REPO/scripts/install.sh\""
+    exit 1
+    ;;
+esac
+
 say "1/6 필요한 패키지 설치 (g++, make, libseccomp, git, curl) — 비밀번호를 물으면 Ubuntu 비밀번호 입력"
 $SUDO apt-get update -qq
 $SUDO apt-get install -y -qq g++ make libseccomp-dev git curl ca-certificates >/dev/null

@@ -1,9 +1,9 @@
 CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra
 
-build/runbox: runbox.c
+build/runbox: runbox.c compat.h
 	mkdir -p build
-	$(CC) $(CFLAGS) -o $@ $< -lseccomp
+	$(CC) $(CFLAGS) -include compat.h -o $@ $< -lseccomp
 
 clean:
 	rm -rf build
